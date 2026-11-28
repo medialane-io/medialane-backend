@@ -20,6 +20,16 @@ export function isContractNotFound(err: unknown): boolean {
   return (err as { code?: unknown } | null)?.code === CONTRACT_NOT_FOUND;
 }
 
+export async function isDeployed(address: string): Promise<boolean> {
+  try {
+    await createProvider().getClassHashAt(address);
+    return true;
+  } catch (err) {
+    if (isContractNotFound(err)) return false;
+    throw err;
+  }
+}
+
 const ENTRYPOINT_NOT_FOUND = 21;
 const CONTRACT_ERROR = 40;
 

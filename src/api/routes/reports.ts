@@ -56,7 +56,7 @@ const reports = new Hono<AppEnv>();
 
 reports.post(
   "/",
-  async (c, next) => identityAuth(c, next),
+  identityAuth,
   validated("json", submitReportSchema),
   async (c) => {
     const body = c.req.valid("json");

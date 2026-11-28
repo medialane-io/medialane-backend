@@ -102,7 +102,7 @@ profiles.patch(
 
 profiles.get(
   "/collections/:contract/gated-content",
-  async (c, next) => identityAuth(c, next),
+  identityAuth,
   chainScope(),
   async (c) => {
     const chain = c.get("chain");
@@ -222,8 +222,7 @@ profiles.patch(
     const appId = callerApp(c);
 
     const { accountId } = await ensureAccountForWallet({
-      chain,
-      address: wallet,
+      wallet: c.get("provenWallet"),
       appId,
     });
 

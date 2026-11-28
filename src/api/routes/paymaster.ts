@@ -3,16 +3,17 @@ import { requireSession } from "../middleware/sessionGuard.js";
 import { composeIntentCalls, prismaSponsorIntentDeps, type SponsorIntentDeps } from "./sponsorIntents.js";
 import { CallData, PaymasterRpc, uint256, type Call } from "starknet";
 import { getTokenBySymbol, getCoordinates } from "@medialane/sdk";
-import { buildSetFirstGuardianCall, deploymentIsMediaWallet, ownerConstructorCalldata, typedDataMatchesCalls, type SponsorshipFailureCode } from "@medialane/sdk/starknet";
+import { buildSetFirstGuardianCall, deploymentIsMediaWallet, ownerConstructorCalldata, sameFelt, typedDataMatchesCalls, type SponsorshipFailureCode } from "@medialane/sdk/starknet";
+import { consumeSiwsProof, type ProvenWallet, type SiwsProofInput, type SiwsProofResult } from "../../auth/walletProof.js";
 import { env } from "../../config/env.js";
 import { guardianPubkeyWith } from "../../utils/guardianKey.js";
 import { toIntentCall } from "../../orchestrator/intent/calls.js";
 import { createLogger } from "../../utils/logger.js";
-import { attachDeployedWallet, WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
+import { attachDeployedWallet, WalletAlreadyAttachedError, WalletOwnedElsewhereError, WalletReplacementLimitError } from "../../utils/account.js";
 import { GuardianUnavailableError, productionCosign, productionCosignHash, type Cosign } from "../../utils/guardianCosign.js";
 import { parseSelfPayDetails, selfPayTransactionHash, walletAccepts } from "../../utils/selfPayTransaction.js";
 import type { VerifyResult } from "../../auth/verify.js";
-import { callRpc } from "../../utils/starknet.js";
+import { callRpc, normalizeAddress } from "../../utils/starknet.js";
 import { callerApp } from "../../utils/caller.js";
 import { bill } from "../../payments/usage.js";
 import type { AppEnv } from "../../types/hono.js";
@@ -45,11 +46,28 @@ export interface PaymasterClient {
   executeTransaction(req: unknown, opts: unknown): Promise<unknown>;
 }
 
-export type AttachWallet = (input: { accountId: string; appId: string; chain: "STARKNET"; address: string; replace: boolean }) => Promise<void>;
+export type AttachWallet = (input: { accountId: string; appId: string; wallet: ProvenWallet; replace: boolean }) => Promise<void>;
+
+export type ProveNewWallet = (input: SiwsProofInput) => Promise<SiwsProofResult>;
+
+function parseProof(value: unknown): { nonce: string; signature: string[] } | null {
+  const proof = value as { nonce?: unknown; signature?: unknown } | null | undefined;
+  const signature = proof?.signature;
+  if (typeof proof?.nonce !== "string" || !Array.isArray(signature) || signature.length === 0) return null;
+  return signature.every((part) => typeof part === "string") ? { nonce: proof.nonce, signature: signature as string[] } : null;
+}
+
+function singleOwnerKey(deployment: unknown): string | null {
+  const calldata = (deployment as { calldata: string[] }).calldata;
+  const key = calldata[1];
+  if (!key || calldata.length !== 3) return null;
+  return ownerConstructorCalldata(key).every((value, i) => sameFelt(value, calldata[i])) ? key : null;
+}
 
 const SIGN_IN_TO_DEPLOY = { error: "Sign in to create your wallet", code: "invalid_request_auth" } as const;
 const ALREADY_SET_UP = { error: "Your account is already set up.", code: "already_set_up" } as const;
 const WALLET_NOT_LINKED = { error: "We couldn't set up your wallet. Please try again.", code: "wallet_link_failed" } as const;
+const WALLET_NOT_PROVEN = { error: WALLET_NOT_LINKED.error, code: "wallet_proof_failed" } as const;
 
 export function defaultClient(): PaymasterClient {
   const apiKey = process.env.AVNU_PAYMASTER_API_KEY;
@@ -252,14 +270,25 @@ export async function buildDeployment(
   }
 }
 
-export default function paymaster(
-  clientFactory: () => PaymasterClient = defaultClient,
-  guard: MiddlewareHandler<AppEnv> = requireSession,
-  intentDeps: SponsorIntentDeps = prismaSponsorIntentDeps,
-  attachWallet: AttachWallet = attachDeployedWallet,
-  cosign: Cosign = productionCosign,
-  selfPay: SelfPaySigning = productionSelfPaySigning,
-): Hono<AppEnv> {
+export interface PaymasterDeps {
+  clientFactory: () => PaymasterClient;
+  guard: MiddlewareHandler<AppEnv>;
+  intentDeps: SponsorIntentDeps;
+  attachWallet: AttachWallet;
+  cosign: Cosign;
+  selfPay: SelfPaySigning;
+  prove: ProveNewWallet;
+}
+
+export default function paymaster({
+  clientFactory = defaultClient,
+  guard = requireSession,
+  intentDeps = prismaSponsorIntentDeps,
+  attachWallet = attachDeployedWallet,
+  cosign = productionCosign,
+  selfPay = productionSelfPaySigning,
+  prove = consumeSiwsProof,
+}: Partial<PaymasterDeps> = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use("*", guard);
 
@@ -366,23 +395,33 @@ export default function paymaster(
     const accountId = c.get("sessionAccountId");
     if (!accountId) return c.json(SIGN_IN_TO_DEPLOY, 401);
     const body = (await c.req.json().catch(() => null)) as
-      | { ownerAddress?: string; typedData?: unknown; signature?: string[]; deployment?: unknown; replace?: unknown }
+      | { ownerAddress?: string; typedData?: unknown; signature?: string[]; deployment?: unknown; replace?: unknown; proof?: unknown }
       | null;
     if (!body?.ownerAddress || !body.typedData || !body.signature || !body.deployment) {
       return c.json({ error: "ownerAddress, typedData, signature and deployment are required", code: "invalid_request" }, 400);
     }
     const classHash = getCoordinates("STARKNET").mediaWalletClassHash;
-    if (
-      !classHash ||
-      !deploymentIsMediaWallet(body.deployment, body.ownerAddress, classHash) ||
-      !typedDataMatchesCalls(body.typedData, deploymentCalls(body.ownerAddress))
-    ) {
+    const ownerKey =
+      classHash &&
+      deploymentIsMediaWallet(body.deployment, body.ownerAddress, classHash) &&
+      typedDataMatchesCalls(body.typedData, deploymentCalls(body.ownerAddress))
+        ? singleOwnerKey(body.deployment)
+        : null;
+    if (!ownerKey) {
       return c.json({ error: "Only a Media Wallet deployment can be sponsored", code: "invalid_request" }, 400);
     }
-    const address = body.ownerAddress;
+    const address = normalizeAddress("STARKNET", body.ownerAddress);
+    const proof = parseProof(body.proof);
+    if (!proof) return c.json(WALLET_NOT_PROVEN, 409);
+    const proved = await prove({ chain: "STARKNET", wallet: address, ...proof, newWalletOwnerKey: ownerKey });
+    if (!proved.ok) {
+      log.warn({ requestId: c.get("requestId"), reason: proved.body.error }, "wallet deploy refused: the wallet was not proven");
+      return c.json(proved.status === 503 ? NETWORK_UNAVAILABLE : WALLET_NOT_PROVEN, 409);
+    }
     try {
-      await attachWallet({ accountId, appId: callerApp(c), chain: "STARKNET", address, replace: body.replace === true });
+      await attachWallet({ accountId, appId: callerApp(c), wallet: proved.wallet, replace: body.replace === true });
     } catch (err) {
+      if (err instanceof WalletOwnedElsewhereError) return c.json(WALLET_NOT_LINKED, 409);
       if (err instanceof WalletAlreadyAttachedError) return c.json(ALREADY_SET_UP, 409);
       if (err instanceof WalletReplacementLimitError) return c.json(REPLACEMENT_LIMIT, 429);
       log.error({ err, accountId, address }, "wallet could not be linked to its account before deploy");

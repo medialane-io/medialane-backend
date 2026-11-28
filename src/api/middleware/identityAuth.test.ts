@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { createIdentityAuth, type IdentityAuthDeps } from "./identityAuth";
 import { issueToken } from "../../utils/siwsToken.js";
 import type { AppEnv } from "../../types/hono.js";
+import { provenForTest } from "../../auth/walletProof.testing.js";
 
 type SessionResult = Awaited<ReturnType<IdentityAuthDeps["session"]>>;
 
@@ -82,12 +83,13 @@ test("identityAuth checks the wallet's account in the caller's app only", async 
 });
 
 const SESSION = { "x-account-session": "acct-session" };
-const live = async () => ({ verdict: "ok" as const, accountId: "acc_1", walletAddress: "0xabc" });
+const LINKED = provenForTest("0xabc");
+const live = async () => ({ verdict: "ok" as const, accountId: "acc_1", wallet: LINKED });
 
 test("identityAuth accepts an account session and stamps the account's wallet", async () => {
   const res = await appWith(undefined, "app-A", live).request("/", { headers: SESSION });
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ walletAddress: "0xabc", sessionAccountId: "acc_1" });
+  expect(await res.json()).toEqual({ walletAddress: LINKED.address, sessionAccountId: "acc_1" });
 });
 
 test("identityAuth refuses the session of an inactive account", async () => {
@@ -104,14 +106,14 @@ test("identityAuth refuses an invalid session", async () => {
 });
 
 test("identityAuth asks for a wallet when the session's account has none", async () => {
-  const noWallet = async () => ({ verdict: "ok" as const, accountId: "acc_1", walletAddress: null });
+  const noWallet = async () => ({ verdict: "ok" as const, accountId: "acc_1", wallet: null });
   const res = await appWith(undefined, "app-A", noWallet).request("/", { headers: SESSION });
   expect(res.status).toBe(409);
   expect(await res.json()).toEqual({ error: "This account has no wallet yet", code: "wallet_required" });
 });
 
 test("identityAuth lets a session without a wallet through where the wallet is optional", async () => {
-  const noWallet = async () => ({ verdict: "ok" as const, accountId: "acc_1", walletAddress: null });
+  const noWallet = async () => ({ verdict: "ok" as const, accountId: "acc_1", wallet: null });
   const res = await appWith(undefined, "app-A", noWallet, { walletOptional: true }).request("/", { headers: SESSION });
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ sessionAccountId: "acc_1" });
@@ -124,7 +126,7 @@ test("identityAuth uses the wallet token when both a token and a session are sen
   });
   expect(res.status).toBe(200);
   const body = (await res.json()) as { walletAddress: string; sessionAccountId?: string };
-  expect(body.walletAddress).not.toBe("0xabc");
+  expect(body.walletAddress).not.toBe(LINKED.address);
   expect(body.sessionAccountId).toBeUndefined();
 });
 
