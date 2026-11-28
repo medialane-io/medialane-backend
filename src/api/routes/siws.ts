@@ -6,7 +6,8 @@ import prisma from "../../db/client.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { issueToken } from "../../utils/siwsToken.js";
 import { issueAccountSessionToken } from "../../utils/accountSessionToken.js";
-import { buildTypedData, consumeSiwsProof } from "../../auth/siwsProof.js";
+import { siwsTypedData } from "@medialane/sdk/starknet";
+import { consumeSiwsProof } from "../../auth/walletProof.js";
 import { ensureAccountForWallet } from "../../utils/account.js";
 import { callerApp } from "../../utils/caller.js";
 import type { AppEnv } from "../../types/hono.js";
@@ -30,7 +31,7 @@ siws.post(
 
     await prisma.siwsNonce.create({ data: { walletAddress: wallet, nonce, expiresAt } });
 
-    return c.json({ nonce, typedData: buildTypedData(wallet, nonce) });
+    return c.json({ nonce, typedData: siwsTypedData(wallet, nonce) });
   }
 );
 
@@ -56,8 +57,7 @@ siws.post(
     if (!appSource) return c.json({ token });
 
     const { accountId } = await ensureAccountForWallet({
-      chain,
-      address: wallet,
+      wallet: proof.wallet,
       appId: callerApp(c),
     });
 

@@ -9,7 +9,8 @@ import { IDENTITY_SCHEME, normalizeIdentityValue } from "../../utils/identity.js
 import { signWithPrivateKey } from "@medialane/sdk/starknet";
 import { buildDeployment as buildSponsoredDeployment, defaultClient, executeSponsoredDeploy } from "./paymaster.js";
 import { accountWallet, ensureAccountForEmail, ensureAccountForWallet, findLiveAccountIdByEmail } from "../../utils/account.js";
-import { createProvider, isContractNotFound, normalizeAddress } from "../../utils/starknet.js";
+import { isDeployed, normalizeAddress } from "../../utils/starknet.js";
+import { walletFromPlatformKey } from "../../auth/walletProof.js";
 import { IO_APP } from "../../utils/caller.js";
 import { provisioningKey, type ProvisioningKey } from "../../utils/provisioningKey.js";
 import { bill } from "../../payments/usage.js";
@@ -23,7 +24,7 @@ export interface BusinessProvisioningDeps {
   buildDeployment: (owner: { ownerPubkey: string; ownerAddress: string }) => Promise<{ typedData: unknown; deployment: unknown }>;
   signTypedData: (privateKey: string, typedData: unknown, address: string) => string[];
   deployWallet: (input: { ownerAddress: string; typedData: unknown; signature: string[]; deployment: unknown }) => Promise<string>;
-  linkWallet: (input: { chain: Chain; walletAddress: string; accountId: string }) => Promise<void>;
+  linkWallet: (input: { chain: Chain; accountId: string }) => Promise<void>;
 }
 
 export type RegisterInput = z.infer<typeof provisioningRegisterSchema>;
@@ -61,7 +62,7 @@ export async function registerProvisioning(deps: BusinessProvisioningDeps, input
     return { status: 502, message: err instanceof Error ? err.message : "deploy_failed", sent };
   }
 
-  await deps.linkWallet({ chain, walletAddress, accountId });
+  await deps.linkWallet({ chain, accountId });
   return { status: 201, walletAddress, reused: false };
 }
 
@@ -94,15 +95,7 @@ export const productionProvisioningDeps: BusinessProvisioningDeps = {
   },
   createIoAccount: async (email) => (await ensureAccountForEmail(email, IO_APP)).accountId,
   keyFor: provisioningKey,
-  isDeployed: async (walletAddress) => {
-    try {
-      await createProvider().getClassHashAt(walletAddress);
-      return true;
-    } catch (err) {
-      if (isContractNotFound(err)) return false;
-      throw err;
-    }
-  },
+  isDeployed,
   buildDeployment: async (owner) => {
     const outcome = await buildSponsoredDeployment({ clientFactory: defaultClient }, owner);
     if (outcome.status !== 200) throw new Error(outcome.body.error);
@@ -111,8 +104,9 @@ export const productionProvisioningDeps: BusinessProvisioningDeps = {
   signTypedData: (privateKey, typedData, address) =>
     signWithPrivateKey(privateKey, starknetTypedData.getMessageHash(typedData as never, address)),
   deployWallet: (input) => executeSponsoredDeploy(input),
-  linkWallet: async ({ chain, walletAddress, accountId }) => {
-    await ensureAccountForWallet({ chain, address: walletAddress, provider: "mediawallet", appId: IO_APP, linkToAccountId: accountId });
+  linkWallet: async ({ chain, accountId }) => {
+    const wallet = walletFromPlatformKey(chain, accountId);
+    await ensureAccountForWallet({ wallet, provider: "mediawallet", appId: IO_APP, linkToAccountId: accountId });
   },
 };
 

@@ -6,7 +6,7 @@ import prisma from "../../db/client.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { remixLinkDeps } from "./remix-offers.chain.js";
 import { isParticipant, verifyRemixLink } from "./remix-offers.rules.js";
-import { identityAuth } from "../middleware/identityAuth.js";
+import { identityAuth, identityAuthWalletOptional } from "../middleware/identityAuth.js";
 import type { AppEnv } from "../../types/hono.js";
 
 import { SUPPORTED_TOKENS, getTokenByAddress } from "../../config/constants.js";
@@ -200,7 +200,7 @@ function serializeOffer(offer: RemixOffer, callerWallet?: string) {
 remixOffers.post(
   "/",
 
-  (c, next) => identityAuth(c, next),
+  identityAuth,
   validated("json", createOfferSchema),
   chainScope(),
   async (c) => {
@@ -274,7 +274,7 @@ remixOffers.post(
 remixOffers.post(
   "/auto",
 
-  (c, next) => identityAuth(c, next),
+  identityAuth,
   validated("json", autoOfferSchema),
   chainScope(),
   async (c) => {
@@ -355,7 +355,7 @@ remixOffers.post(
 remixOffers.post(
   "/self/confirm",
 
-  (c, next) => identityAuth(c, next),
+  identityAuth,
   validated("json", selfConfirmSchema),
   chainScope(),
   async (c) => {
@@ -417,7 +417,7 @@ remixOffers.post(
 remixOffers.post(
   "/:id/confirm",
 
-  (c, next) => identityAuth(c, next),
+  identityAuth,
   validated("json", confirmSchema),
   chainScope(),
   async (c) => {
@@ -456,7 +456,7 @@ remixOffers.post(
 remixOffers.post(
   "/:id/reject",
 
-  (c, next) => identityAuth(c, next),
+  identityAuth,
   chainScope(),
   async (c) => {
   const chain = c.get("chain");
@@ -480,7 +480,7 @@ remixOffers.post(
 remixOffers.post(
   "/:id/extend",
 
-  (c, next) => identityAuth(c, next),
+  identityAuth,
   chainScope(),
   async (c) => {
   const chain = c.get("chain");
@@ -514,7 +514,7 @@ remixOffers.post(
 remixOffers.get(
   "/",
 
-  (c, next) => identityAuth(c, next),
+  identityAuth,
   validated("query", listSchema),
   chainScope(),
   async (c) => {
@@ -555,7 +555,7 @@ remixOffers.get("/:id", chainScope(), async (c) => {
     const authHeader = c.req.header("Authorization");
     if (authHeader?.startsWith("Bearer ")) {
 
-      await identityAuth(c, async () => {});
+      await identityAuthWalletOptional(c, async () => {});
       callerWallet = c.get("walletAddress") as string | undefined;
     }
   } catch {  }

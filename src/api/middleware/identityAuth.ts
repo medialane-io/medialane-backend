@@ -1,16 +1,15 @@
-import type { Context, Next } from "hono";
+import type { Context, MiddlewareHandler, Next } from "hono";
 import type { Chain } from "@prisma/client";
 import prisma from "../../db/client.js";
-import { verifyToken as verifySiwsToken } from "../../utils/siwsToken.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { callerApp } from "../../utils/caller.js";
-import { accountWallet } from "../../utils/account.js";
 import { readSession } from "../../utils/accountSession.js";
 import type { AppEnv } from "../../types/hono.js";
+import { walletFromAccountLink, walletFromSignInToken, type ProvenWallet } from "../../auth/walletProof.js";
 import { ACCOUNT_INACTIVE, SIGN_IN_REQUIRED } from "./sessionRefusal.js";
 
 export type SessionLookup =
-  | { verdict: "ok"; accountId: string; walletAddress: string | null }
+  | { verdict: "ok"; accountId: string; wallet: ProvenWallet | null }
   | { verdict: "inactive" | "invalid" };
 
 export interface IdentityAuthDeps {
@@ -30,7 +29,7 @@ const productionDeps: IdentityAuthDeps = {
   session: async (raw) => {
     const read = await readSession(raw);
     if (read.verdict !== "ok") return { verdict: read.verdict };
-    return { verdict: "ok", accountId: read.accountId, walletAddress: await accountWallet(read.accountId) };
+    return { verdict: "ok", accountId: read.accountId, wallet: await walletFromAccountLink(read.accountId) };
   },
 };
 
@@ -39,12 +38,13 @@ export function createIdentityAuth(deps: IdentityAuthDeps, options: { walletOpti
   return async function identityAuth(c: Context, next: Next) {
     const authHeader = c.req.header("Authorization");
     if (authHeader?.startsWith("Bearer ")) {
-      const id = verifySiwsToken(authHeader.slice(7));
-      if (!id) return c.json({ error: "Invalid or expired SIWS token" }, 401);
-      if (await deps.isInactive(callerApp(c as unknown as Context<AppEnv>), id.chain, id.address)) {
+      const wallet = walletFromSignInToken(authHeader.slice(7));
+      if (!wallet) return c.json({ error: "Invalid or expired SIWS token" }, 401);
+      if (await deps.isInactive(callerApp(c as unknown as Context<AppEnv>), wallet.chain, wallet.address)) {
         return c.json(ACCOUNT_INACTIVE, 403);
       }
-      c.set("walletAddress", id.address);
+      c.set("walletAddress", wallet.address);
+      c.set("provenWallet", wallet);
       return next();
     }
 
@@ -54,15 +54,20 @@ export function createIdentityAuth(deps: IdentityAuthDeps, options: { walletOpti
     const session = await deps.session(sessionToken);
     if (session.verdict === "inactive") return c.json(ACCOUNT_INACTIVE, 403);
     if (session.verdict !== "ok") return c.json(SIGN_IN_REQUIRED, 401);
-    if (!session.walletAddress && !options.walletOptional) {
+    if (!session.wallet && !options.walletOptional) {
       return c.json({ error: "This account has no wallet yet", code: "wallet_required" }, 409);
     }
 
     c.set("sessionAccountId", session.accountId);
-    if (session.walletAddress) c.set("walletAddress", session.walletAddress);
+    if (session.wallet) {
+      c.set("walletAddress", session.wallet.address);
+      c.set("provenWallet", session.wallet);
+    }
     return next();
   };
 }
 
-export const identityAuth = createIdentityAuth(productionDeps);
+export type WalletEnv = { Variables: { provenWallet: ProvenWallet } };
+
+export const identityAuth: MiddlewareHandler<WalletEnv> = createIdentityAuth(productionDeps);
 export const identityAuthWalletOptional = createIdentityAuth(productionDeps, { walletOptional: true });

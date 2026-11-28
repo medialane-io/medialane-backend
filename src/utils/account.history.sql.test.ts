@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { PrismaClient } from "@prisma/client";
+import { provenForTest } from "../auth/walletProof.testing.js";
 
 const databaseUrl = process.env.SQL_TEST_DATABASE_URL;
 
@@ -39,13 +40,13 @@ describe.skipIf(!databaseUrl)("identity changes", () => {
     const old = freshWallet();
     const next = freshWallet();
     const accountId = await newAccount([{ scheme: "wallet", chain: "STARKNET", address: old }]);
-    await account.replaceWallet({ accountId, appId: "MEDIALANE_API", chain: "STARKNET", address: next });
+    await account.replaceWallet({ accountId, appId: "MEDIALANE_API", wallet: provenForTest(next) });
 
     const wallets = await prisma.identity.findMany({ where: { accountId, scheme: "wallet" }, orderBy: { createdAt: "asc" }, select: { address: true, status: true } });
     expect(wallets).toEqual([{ address: old, status: "INACTIVE" }, { address: next, status: "ACTIVE" }]);
     expect(await account.accountWallet(accountId)).toBe(next);
     expect(await account.resolveAccountIdFromWallet("MEDIALANE_API", "STARKNET", old)).toBeNull();
-    await expect(account.ensureAccountForWallet({ chain: "STARKNET", address: old, appId: "MEDIALANE_API" })).rejects.toBeInstanceOf(account.WalletInactiveError);
+    await expect(account.ensureAccountForWallet({ wallet: provenForTest(old), appId: "MEDIALANE_API" })).rejects.toBeInstanceOf(account.WalletInactiveError);
     await expect((async () => prisma.identity.deleteMany({ where: { accountId } }))()).rejects.toThrow("never deleted");
     expect(await prisma.identity.count({ where: { accountId } })).toBe(2);
   });
@@ -54,8 +55,8 @@ describe.skipIf(!databaseUrl)("identity changes", () => {
     const old = freshWallet();
     const next = freshWallet();
     const accountId = await newAccount([{ scheme: "wallet", chain: "STARKNET", address: old }]);
-    await account.replaceWallet({ accountId, appId: "MEDIALANE_API", chain: "STARKNET", address: next });
-    await account.replaceWallet({ accountId, appId: "MEDIALANE_API", chain: "STARKNET", address: old });
+    await account.replaceWallet({ accountId, appId: "MEDIALANE_API", wallet: provenForTest(next) });
+    await account.replaceWallet({ accountId, appId: "MEDIALANE_API", wallet: provenForTest(old) });
 
     const wallets = await prisma.identity.findMany({ where: { accountId, scheme: "wallet" }, orderBy: { createdAt: "asc" }, select: { address: true, status: true } });
     expect(wallets).toEqual([{ address: old, status: "ACTIVE" }, { address: next, status: "INACTIVE" }]);

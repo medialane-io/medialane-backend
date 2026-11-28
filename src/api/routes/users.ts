@@ -12,8 +12,7 @@ import { callerApp } from "../../utils/caller.js";
 import { ACTIVE_IDENTITY, IDENTITY_SCHEME, emailValues, normalizeIdentityValue } from "../../utils/identity.js";
 import { currentSession } from "../../utils/accountSession.js";
 import { issueAccountSessionToken } from "../../utils/accountSessionToken.js";
-import { verifyToken as verifySiwsToken } from "../../utils/siwsToken.js";
-import { consumeSiwsProof } from "../../auth/siwsProof.js";
+import { consumeSiwsProof, walletFromSignInToken } from "../../auth/walletProof.js";
 import { getCurrentEmailIdentity, canClaimEmail, shouldAddEmailIdentity } from "../../utils/emailVerification.js";
 import { issueVerificationCode } from "./auth-email.js";
 import { createLogger } from "../../utils/logger.js";
@@ -33,12 +32,6 @@ const chainEnum = z.nativeEnum(Chain);
 
 const VALID_CHAINS = new Set<Chain>(Object.values(Chain));
 
-const registerBodySchema = z.object({
-  walletAddress: z.string().min(1, "walletAddress is required"),
-  walletType: walletTypeSchema.optional(),
-  chain: chainEnum.optional(),
-});
-
 const meBodySchema = z.object({
   walletType: walletTypeSchema.optional(),
 
@@ -53,44 +46,7 @@ const generateWalletBodySchema = z.object({
   newWalletSiwsToken: z.string(),
 });
 
-users.post(
-  "/register",
-  validated("json", registerBodySchema),
-  async (c) => {
-    const body = c.req.valid("json");
-    const provider = (body.walletType ?? "UNKNOWN").toLowerCase();
-    const appId = callerApp(c);
-    const chain: Chain = body.chain ?? DEFAULT_CHAIN;
-
-    const { accountId } = await ensureAccountForWallet({
-      chain,
-      address: body.walletAddress,
-      provider,
-      appId,
-    });
-
-    const account = await prisma.account.findUniqueOrThrow({
-      where: { id: accountId },
-      include: {
-        identities: {
-          where: { ...ACTIVE_IDENTITY, scheme: IDENTITY_SCHEME.WALLET, chain, address: normalizeAddress(chain, body.walletAddress) },
-          take: 1,
-        },
-      },
-    });
-    const wallet = account.identities[0]!;
-    return c.json({
-      accountId: account.id,
-      publicId: account.publicId,
-      walletAddress: wallet.address,
-      chain: wallet.chain,
-      provider: wallet.provider,
-      createdAt: account.createdAt,
-    });
-  }
-);
-
-users.post("/me", async (c, next) => identityAuth(c, next), validated("json", meBodySchema), async (c) => {
+users.post("/me", identityAuth, validated("json", meBodySchema), async (c) => {
   const walletAddress = c.get("walletAddress") as string;
   const parsed = c.req.valid("json");
   const provider = (parsed.walletType ?? "UNKNOWN").toLowerCase();
@@ -109,8 +65,7 @@ users.post("/me", async (c, next) => identityAuth(c, next), validated("json", me
   let accountId: string;
   try {
     ({ accountId } = await ensureAccountForWallet({
-      chain,
-      address: walletAddress,
+      wallet: c.get("provenWallet"),
       provider,
       appId,
       linkToAccountId,
@@ -146,12 +101,12 @@ users.post("/me", async (c, next) => identityAuth(c, next), validated("json", me
   return c.json({ walletAddress });
 });
 
-users.post("/me/generate-wallet", async (c, next) => identityAuth(c, next), validated("json", generateWalletBodySchema), async (c) => {
+users.post("/me/generate-wallet", identityAuth, validated("json", generateWalletBodySchema), async (c) => {
   const walletAddress = c.get("walletAddress") as string;
   const parsed = c.req.valid("json");
 
-  const newWalletId = verifySiwsToken(parsed.newWalletSiwsToken);
-  if (!newWalletId) {
+  const newWallet = walletFromSignInToken(parsed.newWalletSiwsToken);
+  if (!newWallet) {
     return c.json({ error: "Invalid or expired token for the new wallet" }, 400);
   }
 
@@ -161,15 +116,13 @@ users.post("/me/generate-wallet", async (c, next) => identityAuth(c, next), vali
   });
   if (!existing) return c.json({ error: "Account not found" }, 404);
 
-  const newAddress = normalizeAddress(newWalletId.chain, newWalletId.address);
   const appId = callerApp(c);
 
   try {
     await replaceWallet({
       accountId: existing.accountId,
       appId,
-      chain: newWalletId.chain,
-      address: newAddress,
+      wallet: newWallet,
     });
   } catch (err) {
     if (err instanceof WalletReplacementLimitError) {
@@ -178,7 +131,7 @@ users.post("/me/generate-wallet", async (c, next) => identityAuth(c, next), vali
     throw err;
   }
 
-  return c.json({ walletAddress: newAddress });
+  return c.json({ walletAddress: newWallet.address });
 });
 
 const recoverWithKeyBodySchema = z.object({
@@ -196,7 +149,7 @@ users.post("/me/wallet/recover-with-key", validated("json", recoverWithKeyBodySc
   const proof = await consumeSiwsProof({ chain: "STARKNET", wallet: walletAddress, nonce: body.nonce, signature: body.signature });
   if (!proof.ok) return c.json(proof.body, proof.status);
 
-  await replaceWallet({ accountId, appId: callerApp(c), chain: "STARKNET", address: walletAddress, limited: false });
+  await replaceWallet({ accountId, appId: callerApp(c), wallet: proof.wallet, limited: false });
   return c.json({ walletAddress });
 });
 
@@ -285,7 +238,7 @@ users.post("/me/support", validated("json", supportBodySchema), async (c) => {
   return c.json({ ok: true });
 });
 
-users.get("/me", async (c, next) => identityAuthWalletOptional(c, next), async (c) => {
+users.get("/me", identityAuthWalletOptional, async (c) => {
   const walletAddress = c.get("walletAddress") ?? null;
   const accountId =
     c.get("sessionAccountId") ??
@@ -319,7 +272,7 @@ users.get("/me", async (c, next) => identityAuthWalletOptional(c, next), async (
 
 const changeEmailSchema = z.object({ email: z.email() });
 
-users.post("/me/email", async (c, next) => identityAuth(c, next), validated("json", changeEmailSchema), async (c) => {
+users.post("/me/email", identityAuth, validated("json", changeEmailSchema), async (c) => {
   const walletAddress = c.get("walletAddress") as string;
   const parsed = c.req.valid("json");
   const email = parsed.email;

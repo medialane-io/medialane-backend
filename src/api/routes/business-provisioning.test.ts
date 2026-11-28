@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import type { AppEnv } from "../../types/hono.js";
 import { provisioningKeyWith } from "../../utils/provisioningKey.js";
+import { normalizeAddress } from "../../utils/starknet.js";
 import { billedCredits, billedUnits } from "../../payments/usage.js";
 import { createBusinessProvisioningRoutes, type BusinessProvisioningDeps } from "./business-provisioning.js";
 
@@ -48,8 +49,8 @@ function fakeDeps(overrides: Partial<BusinessProvisioningDeps> = {}) {
       deployed.push(input.ownerAddress);
       return "0xdeploytx";
     },
-    linkWallet: async ({ walletAddress, accountId }) => {
-      linked.push({ walletAddress, accountId });
+    linkWallet: async ({ accountId }) => {
+      linked.push({ walletAddress: normalizeAddress("STARKNET", provisioningKeyWith(SECRET, accountId).walletAddress), accountId });
     },
     ...overrides,
   };
@@ -112,12 +113,12 @@ describe("POST /v1/business/provisioning", () => {
   test("a retry after the deploy landed links the same wallet without deploying again", async () => {
     let failLink = true;
     const { deps, deployed, linked } = fakeDeps({
-      linkWallet: async ({ walletAddress, accountId }) => {
+      linkWallet: async ({ accountId }) => {
         if (failLink) {
           failLink = false;
           throw new Error("db down");
         }
-        linked.push({ walletAddress, accountId });
+        linked.push({ walletAddress: normalizeAddress("STARKNET", provisioningKeyWith(SECRET, accountId).walletAddress), accountId });
       },
     });
     const app = makeApp(deps);

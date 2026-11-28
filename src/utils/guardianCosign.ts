@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 import { createLogger } from "./logger.js";
 import { guardianKeyWith } from "./guardianKey.js";
 import { createProvider, normalizeAddress } from "./starknet.js";
+import { signedBy } from "./starkSignature.js";
 
 const log = createLogger("guardian-cosign");
 
@@ -22,11 +23,6 @@ export class GuardianUnavailableError extends Error {
 
 export type Cosign = (wallet: string, typedData: unknown, ownerSignature: string[]) => Promise<string[]>;
 
-
-function signedBy(signature: InstanceType<typeof ec.starkCurve.Signature>, messageHash: string, starkKey: string): boolean {
-  const x = BigInt(starkKey).toString(16).padStart(64, "0");
-  return ["02", "03"].some((prefix) => ec.starkCurve.verify(signature, messageHash, prefix + x));
-}
 
 async function read<T>(fn: () => Promise<T>): Promise<T> {
   try {

@@ -1,4 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+import { provenForTest } from "../auth/walletProof.testing.js";
 
 type Row = { id: string; accountId: string; address: string; status: string; createdAt: Date };
 
@@ -33,7 +34,7 @@ const n = (address: string) => normalizeAddress("STARKNET", address);
 const DAY = 24 * 60 * 60 * 1000;
 
 const replaceWith = (address: string) =>
-  replaceWallet({ accountId: "acc_1", appId: "MEDIALANE_IO", chain: "STARKNET", address });
+  replaceWallet({ accountId: "acc_1", appId: "MEDIALANE_IO", wallet: provenForTest(address) });
 const activeAddress = () => rows.find((r) => r.status === "ACTIVE")?.address;
 
 beforeEach(() => {
@@ -79,6 +80,6 @@ test("a replacement marked unlimited is accepted after three new wallets", async
   await replaceWith("0x0b01");
   await replaceWith("0x0b02");
   await replaceWith("0x0b03");
-  await replaceWallet({ accountId: "acc_1", appId: "MEDIALANE_IO", chain: "STARKNET", address: "0x0b04", limited: false });
+  await replaceWallet({ accountId: "acc_1", appId: "MEDIALANE_IO", wallet: provenForTest("0x0b04"), limited: false });
   expect(activeAddress()).toBe(n("0x0b04"));
 });

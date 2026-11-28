@@ -8,14 +8,14 @@ mock.module("../../db/client.js", () => ({
   },
 }));
 
-let proofResult: { ok: true } | { ok: false; status: 400 | 401; body: { error: string } } = { ok: true };
+let proofResult: { ok: true; wallet?: unknown } | { ok: false; status: 400 | 401; body: { error: string } } = { ok: true };
 const proofs: unknown[] = [];
-const realProof = { ...(await import("../../auth/siwsProof.js")) };
-mock.module("../../auth/siwsProof.js", () => ({
+const realProof = { ...(await import("../../auth/walletProof.js")) };
+mock.module("../../auth/walletProof.js", () => ({
   ...realProof,
   consumeSiwsProof: async (params: unknown) => {
     proofs.push(params);
-    return proofResult;
+    return proofResult.ok ? { ok: true, wallet: provenForTest("0x0def") } : proofResult;
   },
 }));
 
@@ -28,6 +28,7 @@ mock.module("../../utils/account.js", () => ({
   },
 }));
 
+const { provenForTest } = await import("../../auth/walletProof.testing.js");
 const { issueAccountSessionToken } = await import("../../utils/accountSessionToken.js");
 const users = (await import("./users.js")).default;
 
@@ -59,7 +60,7 @@ test("a proven wallet becomes the account's wallet, outside the new wallet limit
   expect(await res.json()).toEqual({ walletAddress: expect.stringMatching(/^0x0*def$/) });
   expect(proofs).toEqual([{ chain: "STARKNET", wallet: expect.stringMatching(/^0x0*def$/), nonce: "n1", signature: ["0x1", "0x2"] }]);
   expect(replaced).toEqual([
-    { accountId: "acc_1", appId: "MEDIALANE_IO", chain: "STARKNET", address: expect.stringMatching(/^0x0*def$/), limited: false },
+    { accountId: "acc_1", appId: "MEDIALANE_IO", wallet: provenForTest("0x0def"), limited: false },
   ]);
 });
 
@@ -78,4 +79,13 @@ test("without a session nothing is checked or changed", async () => {
   expect(res.status).toBe(401);
   expect(proofs).toEqual([]);
   expect(replaced).toEqual([]);
+});
+
+test("a wallet cannot be registered without a signature", async () => {
+  const res = await app.request("/users/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ walletAddress: "0x0def" }),
+  });
+  expect(res.status).toBe(404);
 });

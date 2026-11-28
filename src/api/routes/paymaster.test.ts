@@ -8,10 +8,12 @@ import paymaster, { classifyPaymasterError, deploymentCalls, executeOwnSponsored
 import { parseSelfPayDetails, selfPayTransactionHash } from "../../utils/selfPayTransaction.js";
 import type { AppEnv } from "../../types/hono.js";
 import type { SponsorIntentDeps, SponsorIntentRow } from "./sponsorIntents.js";
-import { WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
+import { WalletAlreadyAttachedError, WalletOwnedElsewhereError, WalletReplacementLimitError } from "../../utils/account.js";
 import { GuardianUnavailableError, type Cosign } from "../../utils/guardianCosign.js";
 import { guardianKeyWith } from "../../utils/guardianKey.js";
 import { toIntentCall } from "../../orchestrator/intent/calls.js";
+import { provenForTest } from "../../auth/walletProof.testing.js";
+import type { ProveNewWallet } from "./paymaster.js";
 import { buildSetFirstGuardianCall } from "@medialane/sdk/starknet";
 
 const SPONSORABLE_CALL = { contractAddress: "0x1", entrypoint: "approve", calldata: ["0x2", "0x3"] };
@@ -50,7 +52,7 @@ function billing(app: Hono<AppEnv>) {
 function appWith(
   client: Partial<PaymasterClient>,
   calls: unknown[] = [],
-  session: { accountId?: string; attached?: unknown[]; attach?: AttachWallet } = { accountId: "acct-1" },
+  session: { accountId?: string; attached?: unknown[]; attach?: AttachWallet; prove?: ProveNewWallet } = { accountId: "acct-1" },
 ) {
   const stub: PaymasterClient = {
     buildTransaction: async (req, opts) => {
@@ -64,11 +66,17 @@ function appWith(
     ...client,
   };
   const attach: AttachWallet = session.attach ?? (async (input) => { session.attached?.push(input); });
+  const prove: ProveNewWallet = session.prove ?? (async (input) => ({ ok: true, wallet: provenForTest(input.wallet) }));
   const app = new Hono<AppEnv>();
-  app.route("/", paymaster(() => stub, (c, next) => {
-    if (session.accountId) c.set("sessionAccountId", session.accountId);
-    return next();
-  }, undefined, attach));
+  app.route("/", paymaster({
+    clientFactory: () => stub,
+    guard: (c, next) => {
+      if (session.accountId) c.set("sessionAccountId", session.accountId);
+      return next();
+    },
+    attachWallet: attach,
+    prove,
+  }));
   return app;
 }
 
@@ -148,6 +156,7 @@ const MEDIA_WALLET_CLASS = getCoordinates("STARKNET").mediaWalletClassHash!;
 const OWNER_PUBKEY = "0x02c1a3f0d5b7e9c8a4d6f2b1e3c5a7098d4f6b2e1c3a5079b8d6f4e2c1a30597";
 const OWNER_CALLDATA = ownerConstructorCalldata(OWNER_PUBKEY).map((v) => num.toHex(v));
 const DERIVED_ADDRESS = hash.calculateContractAddressFromHash("0x0", MEDIA_WALLET_CLASS, OWNER_CALLDATA, 0);
+const PROOF = { nonce: "n1", signature: ["0x1", "0x2"] };
 const walletDeployment = (address = DERIVED_ADDRESS) => ({ address, class_hash: MEDIA_WALLET_CLASS, salt: "0x0", calldata: OWNER_CALLDATA, version: 1 });
 
 describe("POST /deploy/execute", () => {
@@ -164,6 +173,7 @@ describe("POST /deploy/execute", () => {
         signature: ["0x1"],
         deployment: { ...walletDeployment(), class_hash: classHash },
         calls: deploymentCalls(OWNER_ADDRESS),
+        proof: PROOF,
       }),
     });
     expect(res.status).toBe(200);
@@ -196,6 +206,7 @@ describe("POST /deploy/execute", () => {
     typedData: outsideExecutionTypedData(deploymentCalls(OWNER_ADDRESS)),
     signature: ["0x1"],
     deployment: walletDeployment(),
+    proof: PROOF,
   });
   const post = { method: "POST", headers: { "Content-Type": "application/json" } };
 
@@ -209,8 +220,61 @@ describe("POST /deploy/execute", () => {
     );
     const res = await app.request("/deploy/execute", { ...post, body: deployBody() });
     expect(res.status).toBe(200);
-    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", chain: "STARKNET", address: OWNER_ADDRESS, replace: false }]);
+    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", wallet: provenForTest(OWNER_ADDRESS), replace: false }]);
     expect(linkedWhenExecuted).toBe(1);
+  });
+
+  const refusedDeploy = async (body: string, prove?: ProveNewWallet) => {
+    const attached: unknown[] = [];
+    const calls: unknown[] = [];
+    const app = appWith({}, calls, { accountId: "acct-1", attached, prove });
+    const res = await app.request("/deploy/execute", { ...post, body });
+    return { status: res.status, body: (await res.json()) as { code?: string }, attached, calls };
+  };
+
+  test("asks for the wallet to be proven with the owner key from the deployment", async () => {
+    const asked: unknown[] = [];
+    await refusedDeploy(deployBody(), async (input) => {
+      asked.push(input);
+      return { ok: true, wallet: provenForTest(input.wallet) };
+    });
+    expect(asked).toEqual([{ chain: "STARKNET", wallet: provenForTest(OWNER_ADDRESS).address, nonce: "n1", signature: ["0x1", "0x2"], newWalletOwnerKey: OWNER_CALLDATA[1] }]);
+  });
+
+  test("without a proof nothing is linked or sponsored", async () => {
+    for (const proof of [undefined, null, {}, { nonce: "n1" }, { nonce: "n1", signature: [] }, { nonce: 1, signature: ["0x1"] }]) {
+      const result = await refusedDeploy(JSON.stringify({ ...JSON.parse(deployBody()), proof }));
+      expect(result).toMatchObject({ status: 409, body: { code: "wallet_proof_failed" }, attached: [], calls: [] });
+    }
+  });
+
+  test("a proof that is not accepted links and sponsors nothing, with an answer that is not retried on the user's funds", async () => {
+    const rejected = await refusedDeploy(deployBody(), async () => ({ ok: false, status: 401, body: { error: "invalid_signature" } }));
+    expect(rejected).toMatchObject({ status: 409, body: { code: "wallet_proof_failed" }, attached: [], calls: [] });
+    const unreadable = await refusedDeploy(deployBody(), async () => ({ ok: false, status: 503, body: { error: "network_unavailable" } }));
+    expect(unreadable).toMatchObject({ status: 409, body: { code: "network_unavailable" }, attached: [], calls: [] });
+  });
+
+  test("a deployment whose constructor is not a single owner key is refused", async () => {
+    const calldata = [...OWNER_CALLDATA, "0x0"];
+    const address = hash.calculateContractAddressFromHash("0x0", MEDIA_WALLET_CLASS, calldata, 0);
+    const result = await refusedDeploy(JSON.stringify({
+      ownerAddress: address,
+      typedData: outsideExecutionTypedData(deploymentCalls(address)),
+      signature: ["0x1"],
+      deployment: { ...walletDeployment(address), calldata },
+      proof: PROOF,
+    }));
+    expect(result).toMatchObject({ status: 400, attached: [], calls: [] });
+  });
+
+  test("a wallet that belongs to another account is not sponsored", async () => {
+    const calls: unknown[] = [];
+    const app = appWith({}, calls, { accountId: "acct-1", attach: async () => { throw new WalletOwnedElsewhereError(); } });
+    const res = await app.request("/deploy/execute", { ...post, body: deployBody() });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "wallet_link_failed" });
+    expect(calls).toEqual([]);
   });
 
   test("passes an explicit replace request on to linking the wallet", async () => {
@@ -218,7 +282,7 @@ describe("POST /deploy/execute", () => {
     const app = appWith({}, [], { accountId: "acct-1", attached });
     const res = await app.request("/deploy/execute", { ...post, body: JSON.stringify({ ...JSON.parse(deployBody()), replace: true }) });
     expect(res.status).toBe(200);
-    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", chain: "STARKNET", address: OWNER_ADDRESS, replace: true }]);
+    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", wallet: provenForTest(OWNER_ADDRESS), replace: true }]);
   });
 
   test("an account over its daily wallet replacements gets 429, and nothing is sponsored", async () => {
@@ -234,7 +298,7 @@ describe("POST /deploy/execute", () => {
     const attached: unknown[] = [];
     const app = appWith({}, [], { accountId: "acct-1", attached });
     await app.request("/deploy/execute", { ...post, body: JSON.stringify({ ...JSON.parse(deployBody()), replace: "yes" }) });
-    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", chain: "STARKNET", address: OWNER_ADDRESS, replace: false }]);
+    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", wallet: provenForTest(OWNER_ADDRESS), replace: false }]);
   });
 
   test("an account that already has a different wallet is refused, and nothing is sponsored", async () => {
@@ -305,7 +369,7 @@ describe("POST /deploy/execute", () => {
     const app = appWith({ executeTransaction: async () => { throw new Error("TRANSACTION_EXECUTION_ERROR"); } }, [], { accountId: "acct-1", attached });
     const res = await app.request("/deploy/execute", { ...post, body: deployBody() });
     expect(res.status).toBe(422);
-    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", chain: "STARKNET", address: OWNER_ADDRESS, replace: false }]);
+    expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", wallet: provenForTest(OWNER_ADDRESS), replace: false }]);
   });
 
   test("refuses a signature for other calls without calling AVNU", async () => {
@@ -379,7 +443,7 @@ function intentApp(rows: SponsorIntentRow[], client: Partial<PaymasterClient>, l
     if (wallet) c.set("sponsorWallet", wallet);
     await next();
   });
-  app.route("/", paymaster(() => stub, (_c, next) => next(), intentDeps, undefined, cosign));
+  app.route("/", paymaster({ clientFactory: () => stub, guard: (_c, next) => next(), intentDeps, cosign }));
   return app;
 }
 
@@ -605,7 +669,7 @@ describe("POST /invoke/cosign signs a transaction the wallet pays for itself", (
       if (wallet) c.set("sponsorWallet", wallet);
       await next();
     });
-    app.route("/", paymaster(avnu, (_c, next) => next(), deps, undefined, undefined, signing));
+    app.route("/", paymaster({ clientFactory: avnu, guard: (_c, next) => next(), intentDeps: deps, selfPay: signing }));
     return { app, seen };
   }
   const post = (app: Hono<AppEnv>, payload: unknown = body) => app.request("/invoke/cosign", postJson(payload));

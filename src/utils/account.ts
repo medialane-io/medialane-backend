@@ -2,6 +2,7 @@ import prisma from "../db/client.js";
 import { normalizeAddress } from "./starknet.js";
 import { ACTIVE_IDENTITY, IDENTITY_SCHEME, emailValues, normalizeIdentityValue } from "./identity.js";
 import type { Chain } from "@prisma/client";
+import type { ProvenWallet } from "../auth/walletProof.js";
 
 export async function ensureApiCredits(accountId: string) {
   return prisma.apiCredits.upsert({
@@ -102,15 +103,21 @@ export class WalletInactiveError extends Error {
   }
 }
 
+export class WalletOwnedElsewhereError extends Error {
+  constructor() {
+    super("This wallet belongs to another account");
+    this.name = "WalletOwnedElsewhereError";
+  }
+}
+
 export async function replaceWallet(params: {
   accountId: string;
   appId: string;
-  chain: Chain;
-  address: string;
+  wallet: ProvenWallet;
   limited?: boolean;
   provider?: string;
 }): Promise<void> {
-  const address = normalizeAddress(params.chain, params.address);
+  const { chain, address } = params.wallet;
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`wallet-replace:${params.accountId}`}))::text`;
     const previous = await tx.identity.findFirst({
@@ -119,9 +126,10 @@ export async function replaceWallet(params: {
     });
     if (previous?.address === address) return;
     const known = await tx.identity.findUnique({
-      where: { appId_chain_address: { appId: params.appId, chain: params.chain, address } },
+      where: { appId_chain_address: { appId: params.appId, chain, address } },
       select: { id: true, accountId: true },
     });
+    if (known && known.accountId !== params.accountId) throw new WalletOwnedElsewhereError();
     if (params.limited !== false && known?.accountId !== params.accountId) {
       const recent = await tx.identity.count({
         where: { accountId: params.accountId, scheme: IDENTITY_SCHEME.WALLET, createdAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
@@ -137,7 +145,7 @@ export async function replaceWallet(params: {
           accountId: params.accountId,
           scheme: IDENTITY_SCHEME.WALLET,
           provider: params.provider ?? "unknown",
-          chain: params.chain,
+          chain,
           address,
           appId: params.appId,
         },
@@ -149,22 +157,21 @@ export async function replaceWallet(params: {
 export async function attachDeployedWallet(params: {
   accountId: string;
   appId: string;
-  chain: Chain;
-  address: string;
+  wallet: ProvenWallet;
   replace?: boolean;
 }): Promise<void> {
-  const current = await accountWallet(params.accountId, params.chain);
+  const { chain, address } = params.wallet;
+  const current = await accountWallet(params.accountId, chain);
   if (!current) {
     await ensureAccountForWallet({
-      chain: params.chain,
-      address: params.address,
+      wallet: params.wallet,
       provider: "mediawallet",
       appId: params.appId,
       linkToAccountId: params.accountId,
     });
     return;
   }
-  if (normalizeAddress(params.chain, current) === normalizeAddress(params.chain, params.address)) return;
+  if (normalizeAddress(chain, current) === address) return;
   if (!params.replace) throw new WalletAlreadyAttachedError();
   await replaceWallet({ ...params, provider: "mediawallet" });
 }
@@ -192,22 +199,22 @@ export async function replaceEmail(params: { accountId: string; appId: string; e
 }
 
 export async function ensureAccountForWallet(params: {
-  chain: Chain;
-  address: string;
+  wallet: ProvenWallet;
   provider?: string;
   appId: string;
   linkToAccountId?: string;
 }): Promise<{ accountId: string; created: boolean }> {
-  const address = normalizeAddress(params.chain, params.address);
+  const { chain, address } = params.wallet;
   const provider = (params.provider ?? "unknown").toLowerCase();
 
   const existing = await prisma.identity.findUnique({
-    where: { appId_chain_address: { appId: params.appId, chain: params.chain, address } },
+    where: { appId_chain_address: { appId: params.appId, chain, address } },
     select: { id: true, accountId: true, provider: true, status: true },
   });
 
   if (existing?.status === "INACTIVE") throw new WalletInactiveError();
   if (existing) {
+    if (params.linkToAccountId && existing.accountId !== params.linkToAccountId) throw new WalletOwnedElsewhereError();
     if ((existing.provider === null || existing.provider === "unknown") && provider !== "unknown") {
       await prisma.identity.update({ where: { id: existing.id }, data: { provider } });
     }
@@ -225,7 +232,7 @@ export async function ensureAccountForWallet(params: {
         accountId: params.linkToAccountId,
         scheme: IDENTITY_SCHEME.WALLET,
         provider,
-        chain: params.chain,
+        chain,
         address,
         appId: params.appId,
       },
@@ -254,7 +261,7 @@ export async function ensureAccountForWallet(params: {
         accountId: account.id,
         scheme: IDENTITY_SCHEME.WALLET,
         provider,
-        chain: params.chain,
+        chain,
         address,
         appId: params.appId,
       },
