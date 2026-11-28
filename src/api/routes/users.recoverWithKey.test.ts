@@ -5,6 +5,7 @@ import type { AppEnv } from "../../types/hono.js";
 mock.module("../../db/client.js", () => ({
   default: {
     account: { findUnique: async () => ({ status: "ACTIVE", sessionsValidFrom: null }) },
+    identity: { findFirst: async () => null },
   },
 }));
 

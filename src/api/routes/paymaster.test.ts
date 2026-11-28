@@ -15,6 +15,7 @@ import { toIntentCall } from "../../orchestrator/intent/calls.js";
 import { provenForTest } from "../../auth/walletProof.testing.js";
 import type { ProveNewWallet } from "./paymaster.js";
 import { buildSetFirstGuardianCall } from "@medialane/sdk/starknet";
+import { heldForTest } from "../../auth/heldWallet.testing.js";
 
 const SPONSORABLE_CALL = { contractAddress: "0x1", entrypoint: "approve", calldata: ["0x2", "0x3"] };
 
@@ -440,7 +441,10 @@ function intentApp(rows: SponsorIntentRow[], client: Partial<PaymasterClient>, l
   const app = new Hono<AppEnv>();
   app.use("*", async (c, next) => {
     c.set("account", { id: "app", status: "ACTIVE" } as never);
-    if (wallet) c.set("sponsorWallet", wallet);
+    if (wallet) {
+      c.set("sponsorWallet", wallet);
+      c.set("sponsorHolder", heldForTest(wallet));
+    }
     await next();
   });
   app.route("/", paymaster({ clientFactory: () => stub, guard: (_c, next) => next(), intentDeps, cosign }));
@@ -481,7 +485,7 @@ describe("a wallet with a guardian", () => {
 
   test("the sponsor runs the co-signed signature, built from the same wallet and typed data", async () => {
     const asked: unknown[] = [];
-    const { app, seen } = executedWith(async (wallet, typedData, signature) => { asked.push({ wallet, typedData, signature }); return [...signature, "0x3", "0x4"]; });
+    const { app, seen } = executedWith(async (holder, typedData, signature) => { asked.push({ wallet: holder.address, typedData, signature }); return [...signature, "0x3", "0x4"]; });
     expect((await app.request("/invoke/execute", postJson(body))).status).toBe(200);
     expect(seen).toEqual([["0x1", "0x2", "0x3", "0x4"]]);
     expect(asked).toEqual([{ wallet: WALLET, typedData: body.typedData, signature: ["0x1", "0x2"] }]);
@@ -659,14 +663,17 @@ describe("POST /invoke/cosign signs a transaction the wallet pays for itself", (
       now: () => new Date(),
     };
     const signing: SelfPaySigning = {
-      cosign: async (address, transactionHash, signature) => { seen.signed.push({ address, transactionHash, signature }); return [...signature, "0x3", "0x4"]; },
+      cosign: async (holder, transactionHash, signature) => { seen.signed.push({ address: holder.address, transactionHash, signature }); return [...signature, "0x3", "0x4"]; },
       verify: async (address, transactionHash, signature) => { seen.verified.push({ address, transactionHash, signature }); return { ok: true }; },
       ...over,
     };
     const app = new Hono<AppEnv>();
     app.use("*", async (c, next) => {
       c.set("account", { id: "app", status: "ACTIVE" } as never);
-      if (wallet) c.set("sponsorWallet", wallet);
+      if (wallet) {
+        c.set("sponsorWallet", wallet);
+        c.set("sponsorHolder", heldForTest(wallet));
+      }
       await next();
     });
     app.route("/", paymaster({ clientFactory: avnu, guard: (_c, next) => next(), intentDeps: deps, selfPay: signing }));

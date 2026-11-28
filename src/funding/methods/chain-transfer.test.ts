@@ -43,7 +43,7 @@ const hex = (n: bigint) => "0x" + n.toString(16);
 const method = (over: Partial<Parameters<typeof createChainTransferMethod>[0]> = {}) =>
   createChainTransferMethod({
     fetchReceipt: async () => receiptWith([transfer(USDC, hex(1_000_000n))]),
-    verifySignature: async () => ({ ok: true }),
+    verifyPayer: async () => ({ ok: true }),
     readUsdPrices: prices,
     ...over,
   });
@@ -154,12 +154,12 @@ describe("authorizing", () => {
   });
 
   test("an invalid signature is refused", async () => {
-    const m = method({ verifySignature: async () => ({ ok: false, reason: "invalid" }) });
+    const m = method({ verifyPayer: async () => ({ ok: false, reason: "invalid" }) });
     expect((await m.authorize(intent({ payer: null }), { payer: PAYER, signature: ["0x1"] })).ok).toBe(false);
   });
 
   test("an undeployed wallet gets a clear message", async () => {
-    const m = method({ verifySignature: async () => ({ ok: false, reason: "not_deployed" }) });
+    const m = method({ verifyPayer: async () => ({ ok: false, reason: "not_deployed" }) });
     const res = await m.authorize(intent({ payer: null }), { payer: PAYER, signature: ["0x1"] });
     expect(res).toMatchObject({ ok: false });
     if (!res.ok) expect(res.error).toContain("deployed");
@@ -171,9 +171,9 @@ describe("authorizing", () => {
 
   test("the signature is checked against this top-up's own challenge", async () => {
     let seen: unknown;
-    const m = method({ verifySignature: async (args) => { seen = args.typedData; return { ok: true }; } });
+    const m = method({ verifyPayer: async (input) => { seen = input; return { ok: true }; } });
     await m.authorize(intent({ payer: null }), { payer: PAYER, signature: ["0x1"] });
-    expect(JSON.stringify(seen)).toBe(JSON.stringify(fundingTypedData({ intentId: "fi1", payer: normalizeAddress("STARKNET", PAYER) })));
+    expect(seen).toEqual({ intentId: "fi1", payer: normalizeAddress("STARKNET", PAYER), signature: ["0x1"] });
   });
 });
 

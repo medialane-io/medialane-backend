@@ -32,6 +32,7 @@ const { Hono } = await import("hono");
 const { registerLifecycleRoutes } = await import("./lifecycle.js");
 const { GuardianUnavailableError } = await import("../../../utils/guardianCosign.js");
 const { renderError } = await import("../../http/errors.js");
+const { heldForTest } = await import("../../../auth/heldWallet.testing.js");
 
 function app() {
   const a = new Hono<import("../../../types/hono.js").AppEnv>();
@@ -39,7 +40,7 @@ function app() {
     c.set("account", { id: "acc_1", status: "ACTIVE" } as never);
     await next();
   });
-  registerLifecycleRoutes(a, async () => { throw new GuardianUnavailableError(); });
+  registerLifecycleRoutes(a, async () => { throw new GuardianUnavailableError(); }, async () => heldForTest(row.requester));
   a.onError(renderError);
   return a;
 }

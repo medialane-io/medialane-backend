@@ -5,6 +5,9 @@ import prisma from "../db/client.js";
 import { verifyWalletSignature, type VerifyResult } from "./verify.js";
 import { isDeployed, normalizeAddress } from "../utils/starknet.js";
 import { signedBy } from "../utils/starkSignature.js";
+import { GuardianUnavailableError } from "../utils/guardianCosign.js";
+import { verifyHeldSignature } from "./verifyCosigned.js";
+import type { HeldWallet } from "./heldWallet.js";
 import { verifyToken } from "../utils/siwsToken.js";
 import { provisioningKey } from "../utils/provisioningKey.js";
 import { accountWallet } from "../utils/account.js";
@@ -54,6 +57,11 @@ export interface SiwsProofDeps {
   isDeployed(address: string): Promise<boolean>;
 }
 
+export const recoveryProofDeps = (holder: HeldWallet): SiwsProofDeps => ({
+  verify: ({ typedData, signature }) => verifyHeldSignature(holder, typedData, signature),
+  isDeployed,
+});
+
 const NETWORK_UNAVAILABLE = {
   error: "network_unavailable",
   message: "The network can't be reached right now. Please try again in a moment.",
@@ -94,10 +102,11 @@ export async function consumeSiwsProof(
         : await deps.verify({ chain, address: wallet, typedData: siwsTypedData(wallet, nonce), signature });
   } catch (err) {
     log.error({ err, wallet, sigLength: signature.length }, "SIWS verify: signature verification threw");
-    const chainReadable = await deps.isDeployed(wallet).then(() => true, () => false);
-    return chainReadable
-      ? { ok: false, status: 401, body: { error: "invalid_signature" } }
-      : { ok: false, status: 503, body: NETWORK_UNAVAILABLE };
+    const deployed = await deps.isDeployed(wallet).catch(() => null);
+    const guardianUnread = err instanceof GuardianUnavailableError;
+    if (deployed === null || (guardianUnread && deployed)) return { ok: false, status: 503, body: NETWORK_UNAVAILABLE };
+    if (!guardianUnread) return { ok: false, status: 401, body: { error: "invalid_signature" } };
+    result = { ok: false, reason: "not_deployed" };
   }
 
   if (!result.ok) {

@@ -5,6 +5,9 @@ import { createLogger } from "./logger.js";
 import { guardianKeyWith } from "./guardianKey.js";
 import { createProvider, normalizeAddress } from "./starknet.js";
 import { signedBy } from "./starkSignature.js";
+import type { HeldWallet } from "../auth/heldWallet.js";
+import { verifyWalletSignature, type VerifyResult } from "../auth/verify.js";
+import { fundingTypedData } from "../funding/methods/chain-transfer.js";
 
 const log = createLogger("guardian-cosign");
 
@@ -21,7 +24,7 @@ export class GuardianUnavailableError extends Error {
   }
 }
 
-export type Cosign = (wallet: string, typedData: unknown, ownerSignature: string[]) => Promise<string[]>;
+export type Cosign = (holder: HeldWallet, typedData: unknown, ownerSignature: string[]) => Promise<string[]>;
 
 
 async function read<T>(fn: () => Promise<T>): Promise<T> {
@@ -95,8 +98,14 @@ const productionDeps = (): CosignDeps => ({
   ownersOf: (address) => emptyWithoutEntrypoint(() => getOwners(createProvider(), address)),
 });
 
-export const productionCosign: Cosign = (wallet, typedData, ownerSignature) =>
-  cosign(productionDeps(), wallet, typedData, ownerSignature);
+export const productionCosign: Cosign = (holder, typedData, ownerSignature) =>
+  cosign(productionDeps(), holder.address, typedData, ownerSignature);
 
-export const productionCosignHash = (wallet: string, messageHash: string, ownerSignature: string[]): Promise<string[]> =>
-  cosignHash(productionDeps(), wallet, messageHash, ownerSignature);
+export const productionCosignHash = (holder: HeldWallet, messageHash: string, ownerSignature: string[]): Promise<string[]> =>
+  cosignHash(productionDeps(), holder.address, messageHash, ownerSignature);
+
+export async function verifyPayerSignature(input: { intentId: string; payer: string; signature: string[] }): Promise<VerifyResult> {
+  const typedData = fundingTypedData({ intentId: input.intentId, payer: input.payer });
+  const signature = await cosign(productionDeps(), input.payer, typedData, input.signature);
+  return verifyWalletSignature({ chain: "STARKNET", address: input.payer, typedData, signature });
+}
