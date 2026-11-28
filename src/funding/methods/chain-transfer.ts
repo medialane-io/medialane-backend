@@ -2,7 +2,7 @@ import { z } from "zod";
 import { x402Config } from "../../config/x402.js";
 import { acceptedTokens } from "../../payments/token-value.js";
 import { normalizeAddress, normalizeHash } from "../../utils/starknet.js";
-import type { verifyWalletSignature } from "../../auth/verify.js";
+import type { VerifyResult } from "../../auth/verify.js";
 import { FINALIZED_STATUSES, type StarknetReceipt } from "../../payments/schemes/starknet.js";
 import { depositNonce, parseDepositEvents, type DepositEvent } from "../deposits.js";
 import type { FundingIntentRecord, FundingMethod, VerifiedPayment } from "../types.js";
@@ -85,7 +85,7 @@ export async function depositValueFor(
 
 export interface ChainTransferDeps {
   fetchReceipt: (hash: string) => Promise<StarknetReceipt>;
-  verifySignature: typeof verifyWalletSignature;
+  verifyPayer: (input: { intentId: string; payer: string; signature: string[] }) => Promise<VerifyResult>;
   readUsdPrices: PriceReader;
 }
 
@@ -144,12 +144,7 @@ export function createChainTransferMethod(deps: ChainTransferDeps): FundingMetho
         return { ok: false, error: "That wallet address is not valid." };
       }
 
-      const result = await deps.verifySignature({
-        chain: "STARKNET",
-        address: payer,
-        typedData: fundingTypedData({ intentId: intent.id, payer }),
-        signature: parsed.data.signature,
-      });
+      const result = await deps.verifyPayer({ intentId: intent.id, payer, signature: parsed.data.signature });
       if (!result.ok) {
         return {
           ok: false,

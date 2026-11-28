@@ -12,7 +12,8 @@ import { callerApp } from "../../utils/caller.js";
 import { ACTIVE_IDENTITY, IDENTITY_SCHEME, emailValues, normalizeIdentityValue } from "../../utils/identity.js";
 import { currentSession } from "../../utils/accountSession.js";
 import { issueAccountSessionToken } from "../../utils/accountSessionToken.js";
-import { consumeSiwsProof, walletFromSignInToken } from "../../auth/walletProof.js";
+import { consumeSiwsProof, recoveryProofDeps, walletFromSignInToken } from "../../auth/walletProof.js";
+import { walletInHistory } from "../../auth/heldWallet.js";
 import { getCurrentEmailIdentity, canClaimEmail, shouldAddEmailIdentity } from "../../utils/emailVerification.js";
 import { issueVerificationCode } from "./auth-email.js";
 import { createLogger } from "../../utils/logger.js";
@@ -146,7 +147,11 @@ users.post("/me/wallet/recover-with-key", validated("json", recoverWithKeyBodySc
 
   const body = c.req.valid("json");
   const walletAddress = normalizeAddress("STARKNET", body.walletAddress);
-  const proof = await consumeSiwsProof({ chain: "STARKNET", wallet: walletAddress, nonce: body.nonce, signature: body.signature });
+  const holder = await walletInHistory(accountId, walletAddress);
+  const proof = await consumeSiwsProof(
+    { chain: "STARKNET", wallet: walletAddress, nonce: body.nonce, signature: body.signature },
+    holder ? recoveryProofDeps(holder) : undefined,
+  );
   if (!proof.ok) return c.json(proof.body, proof.status);
 
   await replaceWallet({ accountId, appId: callerApp(c), wallet: proof.wallet, limited: false });

@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { apiKeyConfirmationTypedData, type ApiKeyAction } from "@medialane/sdk/starknet";
 import prisma from "../db/client.js";
-import { verifyWalletSignature } from "../auth/verify.js";
-import { productionCosign } from "../utils/guardianCosign.js";
-import { accountWallet } from "../utils/account.js";
+import { verifyHeldSignature } from "../auth/verifyCosigned.js";
+import { currentWalletOf, type HeldWallet } from "../auth/heldWallet.js";
 import { createLogger } from "../utils/logger.js";
 
 const log = createLogger("portal:apiKeyConfirmation");
@@ -16,8 +15,8 @@ const confirmationSchema = z.object({
 });
 
 export interface KeyConfirmationDeps {
-  account(accountId: string): Promise<{ publicId: string; wallet: string | null } | null>;
-  verify(input: { address: string; typedData: unknown; signature: string[] }): Promise<boolean>;
+  account(accountId: string): Promise<{ publicId: string; wallet: HeldWallet | null } | null>;
+  verify(input: { wallet: HeldWallet; typedData: unknown; signature: string[] }): Promise<boolean>;
   now?: () => number;
 }
 
@@ -37,7 +36,7 @@ export async function confirmKeyChange(
   if (!account?.wallet) return false;
   const typedData = apiKeyConfirmationTypedData({ ...change, account: account.publicId, expiresAt });
   try {
-    return await deps.verify({ address: account.wallet, typedData, signature });
+    return await deps.verify({ wallet: account.wallet, typedData, signature });
   } catch (err) {
     log.warn({ err, accountId }, "API key confirmation could not be verified");
     return false;
@@ -47,8 +46,7 @@ export async function confirmKeyChange(
 export const productionKeyConfirmationDeps: KeyConfirmationDeps = {
   account: async (accountId) => {
     const account = await prisma.account.findUnique({ where: { id: accountId }, select: { publicId: true } });
-    return account ? { publicId: account.publicId, wallet: await accountWallet(accountId) } : null;
+    return account ? { publicId: account.publicId, wallet: await currentWalletOf(accountId) } : null;
   },
-  verify: async ({ address, typedData, signature }) =>
-    (await verifyWalletSignature({ chain: "STARKNET", address, typedData, signature: await productionCosign(address, typedData, signature) })).ok,
+  verify: async ({ wallet, typedData, signature }) => (await verifyHeldSignature(wallet, typedData, signature)).ok,
 };

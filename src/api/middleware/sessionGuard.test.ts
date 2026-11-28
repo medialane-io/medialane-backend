@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { Hono } from "hono";
 import type { AppEnv } from "../../types/hono.js";
+import { heldForTest } from "../../auth/heldWallet.testing.js";
 
 async function appFor(account: { status: string } | null) {
   mock.module("../../db/client.js", () => ({
@@ -59,11 +60,12 @@ describe("sponsor wallet", () => {
     const { createRequireSession } = await import("./sessionGuard.js");
     const deps = {
       accountFromSession: async (raw: string) => (raw === "good-session" ? "acc1" : null),
-      walletOf: async (accountId: string) => (accountId === "acc1" ? W : null),
+      walletOf: async (accountId: string) => (accountId === "acc1" ? heldForTest(W) : null),
       siwsIdentity: (raw: string) => (raw === "good-siws" ? { chain: "STARKNET" as const, address: W } : null),
     };
     const app = new Hono<AppEnv>();
     app.post("/", createRequireSession(deps), (c) => c.json({ wallet: c.get("sponsorWallet") ?? null }));
+    app.post("/holder", createRequireSession(deps), (c) => c.json({ holder: c.get("sponsorHolder")?.address ?? null }));
     return app;
   }
 
@@ -75,6 +77,14 @@ describe("sponsor wallet", () => {
   test("a SIWS token sets its wallet", async () => {
     const res = await (await walletApp()).request("/", { method: "POST", headers: { authorization: "Bearer good-siws" } });
     expect(await res.json()).toEqual({ wallet: W });
+  });
+
+  test("only an account session proves the account holds the wallet", async () => {
+    const app = await walletApp();
+    const bySession = await app.request("/holder", { method: "POST", headers: { "x-account-session": "good-session" } });
+    expect(await bySession.json()).toEqual({ holder: W });
+    const byToken = await app.request("/holder", { method: "POST", headers: { authorization: "Bearer good-siws" } });
+    expect(await byToken.json()).toEqual({ holder: null });
   });
 
   test("no proof is refused", async () => {

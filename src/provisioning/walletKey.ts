@@ -2,17 +2,17 @@ import type { Call } from "starknet";
 import { typedData as starknetTypedData } from "starknet";
 import { buildAddOwnerCall, computeOwnerGuid, getOwners, signWithPrivateKey, sameFelt } from "@medialane/sdk/starknet";
 import prisma from "../db/client.js";
-import { accountWallet } from "../utils/account.js";
+import { currentWalletOf, type HeldWallet } from "../auth/heldWallet.js";
 import { createProvider } from "../utils/starknet.js";
 import { provisioningKey, type ProvisioningKey } from "../utils/provisioningKey.js";
 import { executeOwnSponsoredInvoke } from "../api/routes/paymaster.js";
 import { productionCosign } from "../utils/guardianCosign.js";
 
 export interface WalletKeyDeps {
-  walletOf(accountId: string): Promise<string | null>;
+  walletOf(accountId: string): Promise<HeldWallet | null>;
   ownerGuidsOf(walletAddress: string): Promise<string[]>;
   keyFor(accountId: string): ProvisioningKey;
-  execute(input: { walletAddress: string; calls: Call[]; privateKey: string }): Promise<string>;
+  execute(input: { wallet: HeldWallet; calls: Call[]; privateKey: string }): Promise<string>;
   waitFor(txHash: string): Promise<void>;
 }
 
@@ -42,8 +42,9 @@ export async function setupWalletKey(
   accountId: string,
   newOwnerPubkey: string,
 ): Promise<WalletKeyOutcome> {
-  const walletAddress = await deps.walletOf(accountId);
-  if (!walletAddress) return { status: 404, error: "This account has no wallet" };
+  const wallet = await deps.walletOf(accountId);
+  if (!wallet) return { status: 404, error: "This account has no wallet" };
+  const walletAddress = wallet.address;
 
   const key = deps.keyFor(accountId);
   const removeOwnerGuid = computeOwnerGuid(key.publicKey);
@@ -59,7 +60,7 @@ export async function setupWalletKey(
   let txHash: string;
   try {
     txHash = await deps.execute({
-      walletAddress,
+      wallet,
       calls: [buildAddOwnerCall(walletAddress, newOwnerPubkey)],
       privateKey: key.privateKey,
     });
@@ -75,18 +76,18 @@ export async function setupWalletKey(
 }
 
 export const productionWalletKeyDeps: WalletKeyDeps = {
-  walletOf: (accountId) => accountWallet(accountId),
+  walletOf: currentWalletOf,
   ownerGuidsOf: async (walletAddress) => (await getOwners(createProvider(), walletAddress)).map((o) => o.guid),
   keyFor: provisioningKey,
-  execute: ({ walletAddress, calls, privateKey }) =>
+  execute: ({ wallet, calls, privateKey }) =>
     executeOwnSponsoredInvoke({
-      userAddress: walletAddress,
+      userAddress: wallet.address,
       calls,
       sign: (typedData) =>
         productionCosign(
-          walletAddress,
+          wallet,
           typedData,
-          signWithPrivateKey(privateKey, starknetTypedData.getMessageHash(typedData as never, walletAddress)),
+          signWithPrivateKey(privateKey, starknetTypedData.getMessageHash(typedData as never, wallet.address)),
         ),
     }),
   waitFor: async (txHash) => {

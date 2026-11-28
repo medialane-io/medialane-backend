@@ -16,6 +16,7 @@ import type { VerifyResult } from "../../auth/verify.js";
 import { callRpc, normalizeAddress } from "../../utils/starknet.js";
 import { callerApp } from "../../utils/caller.js";
 import { bill } from "../../payments/usage.js";
+import type { HeldWallet } from "../../auth/heldWallet.js";
 import type { AppEnv } from "../../types/hono.js";
 
 const log = createLogger("routes:paymaster");
@@ -31,7 +32,7 @@ const ALREADY_SENT = { error: "These actions are already on their way", code: "i
 const SIGNATURE_PART = /^(0x[0-9a-fA-F]{1,64}|[0-9]{1,78})$/;
 
 export interface SelfPaySigning {
-  cosign(wallet: string, transactionHash: string, ownerSignature: string[]): Promise<string[]>;
+  cosign(holder: HeldWallet, transactionHash: string, ownerSignature: string[]): Promise<string[]>;
   verify(wallet: string, transactionHash: string, signature: string[]): Promise<VerifyResult>;
 }
 
@@ -301,7 +302,7 @@ export default function paymaster({
     const composed = await composeIntentCalls(intentIds, { accountId: c.get("account").id, wallet }, intentDeps, payer);
     if (!composed.ok && composed.unavailable) return { ok: false as const, status: 400 as const, error: composed.error, code: "sponsor_unavailable" as const };
     if (!composed.ok) return { ok: false as const, status: 403 as const, error: composed.error };
-    return { ok: true as const, wallet, calls: composed.calls, ids: intentIds as string[] };
+    return { ok: true as const, wallet, holder: c.get("sponsorHolder"), calls: composed.calls, ids: intentIds as string[] };
   };
 
   app.post("/invoke/build", async (c) => {
@@ -326,7 +327,7 @@ export default function paymaster({
     }
     let signature: string[];
     try {
-      signature = await cosign(composed.wallet, body.typedData, body.signature);
+      signature = composed.holder ? await cosign(composed.holder, body.typedData, body.signature) : body.signature;
     } catch (err) {
       if (!(err instanceof GuardianUnavailableError)) throw err;
       log.warn({ requestId: c.get("requestId") }, "sponsored invoke execute refused: guardian could not be read");
@@ -359,7 +360,7 @@ export default function paymaster({
     let signature: string[];
     let proof: VerifyResult;
     try {
-      signature = await selfPay.cosign(composed.wallet, transactionHash, ownerSignature as string[]);
+      signature = composed.holder ? await selfPay.cosign(composed.holder, transactionHash, ownerSignature as string[]) : (ownerSignature as string[]);
       proof = await selfPay.verify(composed.wallet, transactionHash, signature);
     } catch (err) {
       log.warn({ err, requestId: c.get("requestId") }, "self-paid transaction not signed: the chain could not be read");

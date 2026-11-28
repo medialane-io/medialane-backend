@@ -1,4 +1,4 @@
-import type { Call, TypedData } from "starknet";
+import { typedData as starknetTypedData, type Call, type TypedData } from "starknet";
 import type { Hono } from "hono";
 import { type Prisma as PrismaTypes, type TransactionIntent } from "@prisma/client";
 import prisma from "../../../db/client.js";
@@ -6,6 +6,10 @@ import { populateSignedCalls, type BuildableIntentKind } from "@medialane/sdk/st
 import { verifyWalletSignature, type VerifyResult } from "../../../auth/verify.js";
 import { GuardianUnavailableError, productionCosign, type Cosign } from "../../../utils/guardianCosign.js";
 import type { AppEnv } from "../../../types/hono.js";
+import { currentHolderAmong } from "../../../auth/heldWallet.js";
+import { currentSession } from "../../../utils/accountSession.js";
+import { callRpc } from "../../../utils/starknet.js";
+import { walletAccepts } from "../../../utils/selfPayTransaction.js";
 import { starknet } from "@medialane/sdk/contract";
 import {
   log,
@@ -39,7 +43,21 @@ export function signatureIsRefused(proof: VerifyResult): boolean {
   return !proof.ok && proof.reason === "invalid";
 }
 
-export function registerLifecycleRoutes(intents: Hono<AppEnv>, cosign: Cosign = productionCosign): void {
+async function walletRejects(wallet: string, typedData: unknown, signature: string[]): Promise<boolean> {
+  try {
+    const hash = starknetTypedData.getMessageHash(typedData as TypedData, wallet);
+    const answer = await walletAccepts((request) => callRpc((provider) => provider.callContract(request)), wallet, hash, signature);
+    return !answer.ok && answer.reason === "invalid";
+  } catch {
+    return false;
+  }
+}
+
+export function registerLifecycleRoutes(
+  intents: Hono<AppEnv>,
+  cosign: Cosign = productionCosign,
+  holderOf: typeof currentHolderAmong = currentHolderAmong,
+): void {
 
   intents.get("/:id", async (c) => {
     const { id } = c.req.param();
@@ -69,9 +87,13 @@ export function registerLifecycleRoutes(intents: Hono<AppEnv>, cosign: Cosign = 
       return c.json({ error: `Intent is ${intent.status}` }, 409);
     }
 
+    const session = c.req.header("x-account-session");
+    const signedIn = session ? (await currentSession(session))?.accountId : undefined;
+    const holder = await holderOf(intent.requester, [signedIn, c.get("account").id]);
+
     let signature: string[];
     try {
-      signature = await cosign(intent.requester, intent.typedData, parsedBody.signature);
+      signature = holder ? await cosign(holder, intent.typedData, parsedBody.signature) : parsedBody.signature;
     } catch (err) {
       if (!(err instanceof GuardianUnavailableError)) throw err;
       return c.json({ error: "The network can't be reached right now. Please try again in a moment." }, 503);
@@ -86,6 +108,10 @@ export function registerLifecycleRoutes(intents: Hono<AppEnv>, cosign: Cosign = 
         signature,
       });
     } catch (err) {
+      if (await walletRejects(intent.requester, intent.typedData, signature)) {
+        log.warn({ err, id, requester: intent.requester }, "Intent signature refused: the wallet rejects it");
+        return c.json({ error: NOT_THE_REQUESTERS_SIGNATURE }, 403);
+      }
       log.warn({ err, id, requester: intent.requester }, "Intent signature refused: the chain could not be read");
       return c.json({ error: "The network can't be reached right now. Please try again in a moment." }, 503);
     }

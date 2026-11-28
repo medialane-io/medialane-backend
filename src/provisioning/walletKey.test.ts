@@ -3,6 +3,7 @@ import type { Call } from "starknet";
 import { buildAddOwnerCall, computeOwnerGuid } from "@medialane/sdk/starknet";
 import { provisioningKeyWith } from "../utils/provisioningKey.js";
 import { needsKeySetup, setupWalletKey, type WalletKeyDeps } from "./walletKey.js";
+import { heldForTest } from "../auth/heldWallet.testing.js";
 
 const SECRET = "d".repeat(64);
 const WALLET = "0xabc";
@@ -11,9 +12,9 @@ const backendKey = provisioningKeyWith(SECRET, "acc-1");
 
 function fakeDeps(overrides: Partial<WalletKeyDeps> = {}) {
   let owners = [computeOwnerGuid(backendKey.publicKey)];
-  const executed: { walletAddress: string; calls: Call[]; privateKey: string }[] = [];
+  const executed: Parameters<WalletKeyDeps["execute"]>[0][] = [];
   const deps: WalletKeyDeps = {
-    walletOf: async () => WALLET,
+    walletOf: async () => heldForTest(WALLET),
     ownerGuidsOf: async () => owners,
     keyFor: (accountId) => provisioningKeyWith(SECRET, accountId),
     execute: async (input) => {

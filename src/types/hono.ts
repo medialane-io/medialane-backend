@@ -1,4 +1,5 @@
 import type { AccountStatus } from "@prisma/client";
+import type { HeldWallet } from "../auth/heldWallet.js";
 
 export type AuthedAccount = {
   id: string;
@@ -26,6 +27,7 @@ export type AppVariables = {
   apiKey: AuthedApiKey;
   walletAddress?: string;
   sponsorWallet?: string;
+  sponsorHolder?: HeldWallet;
   sessionAccountId?: string;
 
 
