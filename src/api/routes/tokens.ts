@@ -58,7 +58,7 @@ tokens.get("/", chainFilterScope(), validated("query", pageQuery({ defaultLimit:
       orderBy: sort === "oldest" ? { createdAt: "asc" } : { createdAt: "desc" },
       skip,
       take: limit,
-      include: { collection: { select: { standard: true } } },
+      include: { collection: { select: { standard: true, service: true } } },
     }),
     prisma.token.count({ where }),
   ]);
@@ -112,7 +112,7 @@ tokens.get("/batch", chainScope(), async (c) => {
         tokenId: p.tokenId,
       })),
     },
-    include: { collection: { select: { standard: true } } },
+    include: { collection: { select: { standard: true, service: true } } },
   });
 
   return c.json({ data: results.map((t) => serializeToken(t, [])) });
@@ -140,7 +140,7 @@ tokens.get("/owned/:address", chainScope(), validated("query", pageQuery()), asy
   const data = pairs.length > 0
     ? (await prisma.token.findMany({
         where: { chain, isHidden: false, OR: pairs },
-        include: { collection: { select: { standard: true } } },
+        include: { collection: { select: { standard: true, service: true } } },
       })).sort((a, b) => rank.get(`${a.contractAddress}:${a.tokenId}`)! - rank.get(`${b.contractAddress}:${b.tokenId}`)!)
     : [];
 
@@ -243,7 +243,7 @@ tokens.get("/:contract/:tokenId", chainScope(), async (c) => {
 
   let token = await prisma.token.findUnique({
     where: { chain_contractAddress_tokenId: { chain, contractAddress, tokenId } },
-    include: { collection: { select: { standard: true } } },
+    include: { collection: { select: { standard: true, service: true } } },
   });
 
   let liveTokenUri: string | null = null;
@@ -268,7 +268,7 @@ tokens.get("/:contract/:tokenId", chainScope(), async (c) => {
 
     token = await prisma.token.findUnique({
       where: { chain_contractAddress_tokenId: { chain, contractAddress, tokenId } },
-      include: { collection: { select: { standard: true } } },
+      include: { collection: { select: { standard: true, service: true } } },
     });
     if (!token) return c.json({ error: "Token not found" }, 404);
   }
@@ -294,7 +294,7 @@ tokens.get("/:contract/:tokenId", chainScope(), async (c) => {
         });
         token = await prisma.token.findUnique({
           where: { chain_contractAddress_tokenId: { chain, contractAddress, tokenId } },
-          include: { collection: { select: { standard: true } } },
+          include: { collection: { select: { standard: true, service: true } } },
         }) ?? token;
       }
     } else {
