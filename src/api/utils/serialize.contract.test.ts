@@ -127,6 +127,11 @@ describe("what the serializers send is what the contract documents", () => {
     expect(wire.isArchived).toBe(true);
   });
 
+  test("a certificate token carries its collection's service", () => {
+    const wire = conforms(tokenSchema, serializeToken({ ...(tokenRow as object), collection: { standard: "ERC721", service: "pop-protocol" } } as never, [])) as { service: string | null };
+    expect(wire.service).toBe("pop-protocol");
+  });
+
   test("a token whose collection is unknown", () => {
     conforms(tokenSchema, serializeToken({ ...(tokenRow as object), collection: null, attributes: null } as never, []));
   });

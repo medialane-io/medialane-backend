@@ -133,6 +133,12 @@ describe("a token's description", () => {
     expect(serializeToken(token, [], undefined, { description: "About this token" }).metadata.description).toBe("About this token");
   });
 
+  test("reports its collection's service, or null without a collection or service", () => {
+    expect(serializeToken({ ...token, collection: { standard: "ERC721", service: "pop-protocol" } }, []).service).toBe("pop-protocol");
+    expect(serializeToken({ ...token, collection: null }, []).service).toBeNull();
+    expect(serializeToken(token, []).service).toBeNull();
+  });
+
   test("an archived token says so", () => {
     expect(serializeToken({ ...token, isArchived: true }, []).isArchived).toBe(true);
     expect(serializeToken({ ...token, isArchived: false }, []).isArchived).toBe(false);

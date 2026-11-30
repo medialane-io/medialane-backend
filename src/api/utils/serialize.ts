@@ -7,7 +7,7 @@ import type { LinkedMetadata } from "./linkedMetadata.js";
 export type SerializableOrder = Order | RawOrderRow;
 
 export type SerializableToken = (Token | RawTokenRow) & {
-  collection?: { standard: TokenStandard | null } | null;
+  collection?: { standard: TokenStandard | null; service?: string | null } | null;
   owner?: string | null;
 };
 
@@ -157,6 +157,7 @@ export function serializeToken(
     metadataStatus: token.metadataStatus,
     isArchived: token.isArchived,
     standard: (token.collection?.standard ?? null) as "ERC721" | "ERC1155" | null,
+    service: token.collection?.service ?? null,
     metadata: {
       name: token.name,
       description: linked.description ?? null,
