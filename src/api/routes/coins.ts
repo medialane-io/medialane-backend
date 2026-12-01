@@ -61,7 +61,7 @@ coins.post("/sync", chainScope(), validated("json", syncBody, { message: "coinAd
   const parsed = c.req.valid("json");
 
   if (!STARKNET_CREATOR_COIN_FACTORY_CONTRACT) {
-    return c.json({ error: "Creator Coin factory not configured" }, 503);
+    return c.json({ error: "Coin factory not configured" }, 503);
   }
   const coinAddress = normalizeAddress(chain, parsed.coinAddress);
 
