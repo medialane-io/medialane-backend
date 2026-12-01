@@ -84,7 +84,7 @@ export const ACTIONS = [
   { type: "place_sponsorship_bid",        label: "Bid on a sponsorship",           xp: 15,  dailyCap: 10,   minValueUsdc: null, enabled: false },
   { type: "sponsorship_licensed_sponsor", label: "Sponsorship secured (sponsor)",  xp: 40,  dailyCap: null, minValueUsdc: null, enabled: false },
   { type: "sponsorship_licensed_author",  label: "Sponsorship secured (creator)",  xp: 40,  dailyCap: null, minValueUsdc: null, enabled: false },
-  { type: "launch_coin",                  label: "Launch a creator coin",          xp: 150, dailyCap: null, minValueUsdc: null, enabled: true },
+  { type: "launch_coin",                  label: "Launch a coin",                  xp: 150, dailyCap: null, minValueUsdc: null, enabled: true },
 ];
 
 export const MULTIPLIERS = [
@@ -104,7 +104,7 @@ export const BADGES = [
 
   { key: "event_host",      name: "Event Host",      description: "Created a ticketed event",              icon: "Ticket",      color: "#f59e0b", category: "creator",   enabled: false },
   { key: "club_founder",    name: "Club Founder",    description: "Started a club",                        icon: "Crown",       color: "#8b5cf6", category: "creator",   enabled: false },
-  { key: "coin_creator",    name: "Coin Creator",    description: "Launched a creator coin",               icon: "Coins",       color: "#0ea5e9", category: "creator",   enabled: true },
+  { key: "coin_creator",    name: "Coin Creator",    description: "Launched a coin",                       icon: "Coins",       color: "#0ea5e9", category: "creator",   enabled: true },
 
   { key: "early_believer",  name: "Early Believer",  description: "Among the first 100 on Medialane",      icon: "Star",        color: "#f59e0b", category: "collector", enabled: true },
   { key: "diamond_hands",   name: "Diamond Hands",   description: "Held an asset for 6+ months",           icon: "Gem",         color: "#0ea5e9", category: "collector", enabled: true },
