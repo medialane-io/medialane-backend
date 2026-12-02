@@ -31,7 +31,6 @@ export const ROUTE_ACTIONS: ReadonlyArray<{ method: string; prefix: string; acti
   { method: "GET", prefix: "/v1/prices", actionKey: "price:read" },
   { method: "GET", prefix: "/v1/tickets", actionKey: "tickets:read-onchain" },
   { method: "GET", prefix: "/v1/club", actionKey: "club:read-onchain" },
-  { method: "GET", prefix: "/v1/ipnft", actionKey: "ipnft:read-onchain" },
   { method: "POST", prefix: "/v1/auth/email/request-code", actionKey: "auth:email-send" },
   { method: "POST", prefix: "/v1/tx/sync", actionKey: "tx:sync" },
   { method: "POST", prefix: "/v1/rpc", actionKey: "rpc:call" },

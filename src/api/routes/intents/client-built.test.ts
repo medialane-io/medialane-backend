@@ -56,6 +56,26 @@ const db = {
   $transaction: async (fn: (tx: unknown) => unknown) => fn(db),
 };
 mock.module("../../../db/client.js", () => ({ default: db }));
+const onchain = () => ({
+  offerer: stored.offerer,
+  offerItemType: stored.offerItemType,
+  offerToken: stored.offerToken,
+  offerIdentifier: stored.offerIdentifier,
+  offerAmount: stored.offerStartAmount,
+  considerationItemType: stored.considerationItemType,
+  considerationToken: stored.considerationToken,
+  considerationIdentifier: stored.considerationIdentifier,
+  considerationAmount: stored.considerationStartAmount,
+  considerationRecipient: stored.considerationRecipient,
+  royaltyMaxBps: "0",
+  startTime: stored.startTime,
+  endTime: stored.endTime,
+  status: "active",
+});
+mock.module("../../../mirror/handlers/orderCreated.js", () => ({
+  fetchOrderDetails721: async () => onchain(),
+  fetchOrderDetails1155: async () => ({ ...onchain(), remainingAmount: "10" }),
+}));
 
 const { registerBuildRoutes } = await import("./build.js");
 

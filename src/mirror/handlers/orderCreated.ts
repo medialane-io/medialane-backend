@@ -276,6 +276,13 @@ export async function fetchOrderDetails1155(orderHash: string): Promise<OnChainO
   return details;
 }
 
+function decodeOrderStatus1155(value: string): OnChainOrderDetails["status"] {
+  const variant = BigInt(value);
+  if (variant === 2n) return "fulfilled";
+  if (variant === 3n) return "cancelled";
+  return "active";
+}
+
 function decodeOrderDetails1155(raw: string[]): OnChainOrderDetails {
 
   return {
@@ -294,6 +301,6 @@ function decodeOrderDetails1155(raw: string[]): OnChainOrderDetails {
     endTime: BigInt(raw[12]),
 
     remainingAmount: BigInt(raw[14]).toString(),
-    status: "active",
+    status: decodeOrderStatus1155(raw[13]),
   };
 }

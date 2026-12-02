@@ -30,7 +30,6 @@ import reports from "./routes/reports.js";
 import remixOffers from "./routes/remix-offers.js";
 import tickets from "./routes/tickets-onchain.js";
 import club from "./routes/club-onchain.js";
-import ipnft from "./routes/ipnft-onchain.js";
 import rpcProxy from "./routes/rpc.js";
 import paymasterProxy from "./routes/paymaster.js";
 import swapProxy from "./routes/swap.js";
@@ -88,7 +87,6 @@ export function createApp(): Hono<AppEnv> {
   app.route("/v1/reports", reports);
   app.route("/v1/tickets", tickets);
   app.route("/v1/club", club);
-  app.route("/v1/ipnft", ipnft);
   app.route("/v1/drops", drops);
   app.route("/v1/rpc", rpcProxy());
   app.route("/v1/paymaster", paymasterProxy());
