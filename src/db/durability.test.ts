@@ -16,7 +16,7 @@ const PROJECTIONS = [
   "UserScore", "UserBadge", "PointEvent", "Drop", "DropMint",
 ];
 
-const SECRETS = ["SiwsNonce", "ClaimChallenge", "EmailVerificationCode"];
+const SECRETS = ["SiwsNonce", "EmailVerificationCode"];
 
 const FIRST_CHECKED_MIGRATION = "20261104120000_records_are_never_deleted";
 

@@ -217,7 +217,6 @@ model Collection {
   tokens          Token[]
   standard        TokenStandard
   service         String
-  claimedBy       String?
   profile         CollectionProfile?
   drop            Drop?
   deletedAt       DateTime?
@@ -345,18 +344,6 @@ model CollectionAddRequest {
   updatedAt       DateTime      @updatedAt
 
   @@unique([chain, contractAddress])
-}
-
-model ClaimChallenge {
-  id              String   @id @default(cuid())
-  chain           Chain    @default(STARKNET)
-  contractAddress String
-  walletAddress   String
-  challenge       String   @unique
-  expiresAt       DateTime
-  createdAt       DateTime @default(now())
-
-  @@index([walletAddress, contractAddress])
 }
 
 enum WalletActivityType {

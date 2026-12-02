@@ -1,3 +1,7 @@
+ALTER TABLE "Collection" DROP COLUMN "claimedBy";
+
+DROP TABLE "ClaimChallenge";
+
 CREATE TABLE "CollectionAddRequest" (
     "id" TEXT NOT NULL,
     "chain" "Chain" NOT NULL DEFAULT 'STARKNET',
