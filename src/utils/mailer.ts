@@ -34,43 +34,31 @@ export interface ReadyEmail extends RenderedEmail {
 
 export type EmailChannel = (email: ReadyEmail) => Promise<boolean>;
 
-const ZEPTOMAIL_URL = "https://cpaas.zoho.com/v1.1/email";
-const PROVIDER_ERROR_CODE = /^[A-Z]{2,5}_\d{3,5}$/;
+const RELAY_PATH = "/api/internal/send-email";
+const SMTP_ERROR_CODE = /^E[A-Z_]{2,20}$/;
 
 export function sendFailure(status: number, body: unknown): { status: number; code?: string } {
   const failure: { status: number; code?: string } = { status };
   if (typeof body !== "object" || body === null) return failure;
-  const b = body as { error?: { code?: unknown }; data?: { error_code?: unknown } };
-  const code = b.error?.code ?? b.data?.error_code;
-  if (typeof code === "string" && PROVIDER_ERROR_CODE.test(code)) failure.code = code;
+  const code = (body as { code?: unknown }).code;
+  if (typeof code === "string" && SMTP_ERROR_CODE.test(code)) failure.code = code;
   return failure;
 }
 
-export function zeptoMailBody(email: ReadyEmail, fromAddress: string) {
-  return {
-    from: { address: fromAddress, name: email.fromName },
-    to: [{ email_address: { address: email.to } }],
-    subject: email.subject,
-    htmlbody: email.html,
-    textbody: email.text,
-    ...(email.replyTo ? { reply_to: [{ address: email.replyTo }] } : {}),
-  };
-}
-
-export const zeptoMailChannel: EmailChannel = async (email) => {
-  if (!env.ZEPTOMAIL_TOKEN || !env.CONTACT_FROM_EMAIL) return false;
-  const res = await fetch(ZEPTOMAIL_URL, {
+export const relayChannel: EmailChannel = async (email) => {
+  if (!env.MAIL_RELAY_SECRET) return false;
+  const res = await fetch(`${env.IO_APP_URL}${RELAY_PATH}`, {
     method: "POST",
-    headers: { Authorization: `Zoho-enczapikey ${env.ZEPTOMAIL_TOKEN}`, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(zeptoMailBody(email, env.CONTACT_FROM_EMAIL)),
-    signal: AbortSignal.timeout(15_000),
+    headers: { "x-relay-secret": env.MAIL_RELAY_SECRET, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(email),
+    signal: AbortSignal.timeout(20_000),
   });
   if (res.ok) return true;
   log.error(sendFailure(res.status, await res.json().catch(() => null)), "Email send failed");
   return false;
 };
 
-export async function sendEmail(message: EmailMessage, channel: EmailChannel = zeptoMailChannel): Promise<boolean> {
+export async function sendEmail(message: EmailMessage, channel: EmailChannel = relayChannel): Promise<boolean> {
   const { to, fromName, replyTo, ...template } = message;
   try {
     const delivered = await channel({ to, fromName: fromName ?? DEFAULT_FROM_NAME, replyTo, ...renderTemplate(template, env.IO_APP_URL) });

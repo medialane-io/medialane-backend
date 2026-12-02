@@ -42,8 +42,7 @@ const envSchema = z.object({
   LOG_LEVEL: z
     .enum(["trace", "debug", "info", "warn", "error", "fatal"])
     .default("info"),
-  ZEPTOMAIL_TOKEN: z.string().default(""),
-  CONTACT_FROM_EMAIL: z.string().default(""),
+  MAIL_RELAY_SECRET: z.string().default(""),
   IO_APP_URL: z.string().default("https://medialane.io").transform((url) => url.replace(/\/$/, "")),
 });
 
