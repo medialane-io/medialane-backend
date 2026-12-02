@@ -4,7 +4,6 @@ export const PRICING = [
   { action: "price:read", usd: 0.01, note: "USD price quote (STRK/ETH/USDC/WBTC)" },
   { action: "tickets:read-onchain", usd: 0.01, note: "Live ip-tickets tier state read (maxSupply/minted/validity)" },
   { action: "club:read-onchain", usd: 0.01, note: "Live ip-club membership state read (maxSupply/minted/validity)" },
-  { action: "ipnft:read-onchain", usd: 0.01, note: "Live ip-erc721 full-token-data read (owner/metadata/creator)" },
 
   { action: "rpc:call", usd: 0.01, note: "Per RPC call an app forwards on a user's behalf" },
 

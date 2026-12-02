@@ -6,6 +6,7 @@ import {
   type CancelIntentParams,
   type CounterOfferIntentParams,
   type FulfillInputs,
+  type IntentOrder,
   type IntentReaders,
   type ListingIntentParams,
   type OfferIntentParams,
@@ -17,6 +18,8 @@ import prisma from "../../db/client.js";
 import { readOwnership } from "../../chainRead/ownership.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { IntentRefusal } from "./refusal.js";
+import { fetchOrderDetails721, fetchOrderDetails1155 } from "../../mirror/handlers/orderCreated.js";
+import type { OnChainOrderDetails } from "../../types/marketplace.js";
 import { fetchCounter, fetchCounter1155, fetchRoyaltyMaxBps, generateSalt } from "./shared.js";
 
 
@@ -25,23 +28,51 @@ type ListingIntentRequest = Omit<ListingIntentParams, "salt" | "startTime"> & Or
 type OfferIntentRequest = Omit<OfferIntentParams, "salt" | "startTime"> & OrderTimingRequest;
 type CounterOfferIntentRequest = Omit<CounterOfferIntentParams, "salt" | "startTime"> & OrderTimingRequest;
 
+const ORDER_UNAVAILABLE = "This order is no longer available.";
+const ORDER_LACKS_QUANTITY = "This order has fewer items left than requested.";
+
+async function chainOrder(orderHash: string): Promise<OnChainOrderDetails | null> {
+  const row = await prisma.order.findUnique({
+    where: { chain_orderHash: { chain: "STARKNET", orderHash } },
+    select: { offerItemType: true, considerationItemType: true },
+  });
+  if (!row) return null;
+  const is1155 = row.offerItemType === "ERC1155" || row.considerationItemType === "ERC1155";
+  return is1155 ? fetchOrderDetails1155(orderHash) : fetchOrderDetails721(orderHash);
+}
+
+async function openOrder(orderHash: string): Promise<OnChainOrderDetails | null> {
+  const order = await chainOrder(orderHash);
+  if (order && order.status !== "active") throw new IntentRefusal(ORDER_UNAVAILABLE);
+  return order;
+}
+
+function toIntentOrder(order: OnChainOrderDetails): IntentOrder {
+  return {
+    offer: {
+      itemType: order.offerItemType,
+      token: order.offerToken,
+      identifier: order.offerIdentifier,
+      startAmount: order.offerAmount,
+      endAmount: order.offerAmount,
+    },
+    consideration: {
+      itemType: order.considerationItemType,
+      token: order.considerationToken,
+      identifier: order.considerationIdentifier,
+      startAmount: order.considerationAmount,
+      endAmount: order.considerationAmount,
+      recipient: order.considerationRecipient,
+    },
+  };
+}
+
 export const orderReaders: IntentReaders = {
   counterOf: (offerer, standard) => (standard === "ERC1155" ? fetchCounter1155(offerer) : fetchCounter(offerer)),
   royaltyCapOf: fetchRoyaltyMaxBps,
   async orderOf(orderHash) {
-    const o = await prisma.order.findUnique({ where: { chain_orderHash: { chain: "STARKNET", orderHash } } });
-    if (!o) return null;
-    return {
-      offer: { itemType: o.offerItemType, token: o.offerToken, identifier: o.offerIdentifier, startAmount: o.offerStartAmount, endAmount: o.offerEndAmount },
-      consideration: {
-        itemType: o.considerationItemType,
-        token: o.considerationToken,
-        identifier: o.considerationIdentifier,
-        startAmount: o.considerationStartAmount,
-        endAmount: o.considerationEndAmount,
-        recipient: o.considerationRecipient,
-      },
-    };
+    const order = await openOrder(orderHash);
+    return order && toIntentOrder(order);
   },
 };
 
@@ -66,25 +97,31 @@ export async function buildMakeOfferIntent(body: OfferIntentRequest) {
   return buildIntent("offer", params, await resolveIntentInputs("offer", params, orderReaders), sdkConfig);
 }
 
+const isNft = (itemType: string) => itemType === "ERC721" || itemType === "ERC1155";
+
 export async function buildFulfillOrderIntent(body: FulfillOrderIntentBody, ctx: IntentBuildContext = { appId: "" }) {
-  const inputs = (await resolveIntentInputs("fulfill", body, orderReaders)) as FulfillInputs;
-  await assertSellerStillHolds(body, inputs.is1155);
+  const order = await openOrder(body.orderHash);
+  if (!order) throw new IntentRefusal(ORDER_UNAVAILABLE);
+  const readers = { ...orderReaders, orderOf: async () => toIntentOrder(order) };
+  const inputs = (await resolveIntentInputs("fulfill", body, readers)) as FulfillInputs;
+  const quantity = inputs.is1155 ? BigInt(body.quantity ?? "1") : 1n;
+  assertFulfillable(order, quantity);
+  if (isNft(order.offerItemType)) await assertSellerStillHolds(order, inputs.is1155, quantity);
   return buildIntent("fulfill", body, inputs, { ...sdkConfig, feeConfig: appFeeConfig(ctx.appId) });
 }
 
-async function assertSellerStillHolds(body: FulfillOrderIntentBody, is1155: boolean): Promise<void> {
-  const order = await prisma.order.findUnique({
-    where: { chain_orderHash: { chain: "STARKNET", orderHash: body.orderHash } },
-    select: { offerItemType: true, offerer: true, nftContract: true, nftTokenId: true },
-  });
-  const isListing = order?.offerItemType === "ERC721" || order?.offerItemType === "ERC1155";
-  if (!isListing || !order?.nftContract || !order.nftTokenId) return;
+function assertFulfillable(order: OnChainOrderDetails, quantity: bigint): void {
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  if (order.endTime !== 0n && now > order.endTime) throw new IntentRefusal(ORDER_UNAVAILABLE);
+  if (order.remainingAmount !== undefined && BigInt(order.remainingAmount) < quantity) throw new IntentRefusal(ORDER_LACKS_QUANTITY);
+}
+
+async function assertSellerStillHolds(order: OnChainOrderDetails, is1155: boolean, quantity: bigint): Promise<void> {
   const owner = normalizeAddress("STARKNET", order.offerer);
-  const quantity = is1155 ? BigInt(body.quantity ?? "1") : 1n;
   const [held] = await readOwnership([
     is1155
-      ? { standard: "ERC1155", contractAddress: order.nftContract, tokenId: order.nftTokenId, owner }
-      : { standard: "ERC721", contractAddress: order.nftContract, tokenId: order.nftTokenId },
+      ? { standard: "ERC1155", contractAddress: order.offerToken, tokenId: order.offerIdentifier, owner }
+      : { standard: "ERC721", contractAddress: order.offerToken, tokenId: order.offerIdentifier },
   ]);
   if (held?.standard === "ERC1155") {
     if (held.amount === 0n) throw new IntentRefusal(SELLER_NO_LONGER_OWNS);
