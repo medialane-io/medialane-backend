@@ -6,7 +6,7 @@ const RECORDS = [
   "Account", "Identity", "AccountProfile", "AccountNotice", "App",
   "ApiCredits", "ApiKey", "CreditEntry", "Payment", "FundingIntent", "LaunchpadRun",
   "TransactionIntent", "Comment", "Report", "RemixOffer", "UsernameClaim",
-  "CollectionSlugClaim", "CollectionClaim", "CollectionProfile", "HiddenCreator",
+  "CollectionSlugClaim", "CollectionClaim", "CollectionAddRequest", "CollectionProfile", "HiddenCreator",
 ];
 
 const PROJECTIONS = [
@@ -16,7 +16,7 @@ const PROJECTIONS = [
   "UserScore", "UserBadge", "PointEvent", "Drop", "DropMint",
 ];
 
-const SECRETS = ["SiwsNonce", "ClaimChallenge", "EmailVerificationCode"];
+const SECRETS = ["SiwsNonce", "EmailVerificationCode"];
 
 const FIRST_CHECKED_MIGRATION = "20261104120000_records_are_never_deleted";
 

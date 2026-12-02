@@ -4,21 +4,18 @@ import type { Prisma } from "@prisma/client";
 import prisma from "../../db/client.js";
 import { worker } from "../../orchestrator/worker.js";
 import { resolveMetadata } from "../../discovery/index.js";
-import { createLogger } from "../../utils/logger.js";
 import { serializeOrder, serializeToken, batchOrdersByToken } from "../utils/serialize.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { ZERO_ADDRESS } from "../../config/constants.js";
 import { isOrderSale } from "../utils/orderSale.js";
 import { chainWhere } from "../utils/chainFilter.js";
-import { readTokenFromChain } from "./tokens.readThrough.js";
 import { tokenHolders, tokenBalanceOf } from "../utils/tokenHolders.js";
-import { storedImage, storedTokenUri } from "../../utils/onchainContent.js";
+import { storedImage } from "../../utils/onchainContent.js";
 import { linkedMetadata } from "../utils/linkedMetadata.js";
 import { chainFilterScope, chainScope } from "../http/chain.js";
 import { pageQuery } from "@medialane/sdk/contract";
 import { SLUG_TO_IP_TYPE } from "../utils/ipTypes.js";
 
-const log = createLogger("routes:tokens");
 const tokens = new Hono();
 
 tokens.get("/", chainFilterScope(), validated("query", pageQuery({ defaultLimit: 24, maxLimit: 48 })), async (c) => {
@@ -246,35 +243,10 @@ tokens.get("/:contract/:tokenId", chainScope(), async (c) => {
     include: { collection: { select: { standard: true, service: true } } },
   });
 
-  let liveTokenUri: string | null = null;
-  if (!token) {
-    const collection = await prisma.collection.findUnique({
-      where: { chain_contractAddress: { chain, contractAddress } },
-      select: { standard: true, service: true },
-    });
-
-    const onChain = await readTokenFromChain(chain, contractAddress, tokenId, collection);
-    if (!onChain) {
-      return c.json({ error: "Token not found" }, 404);
-    }
-    liveTokenUri = onChain.tokenUri;
-
-    await prisma.token.upsert({
-      where: { chain_contractAddress_tokenId: { chain, contractAddress, tokenId } },
-      create: { chain, contractAddress, tokenId, tokenUri: storedTokenUri(onChain.tokenUri), metadataStatus: "PENDING" },
-      update: {},
-    });
-    log.info({ contractAddress, tokenId }, "read-through: adopted a token the indexer had not reached yet");
-
-    token = await prisma.token.findUnique({
-      where: { chain_contractAddress_tokenId: { chain, contractAddress, tokenId } },
-      include: { collection: { select: { standard: true, service: true } } },
-    });
-    if (!token) return c.json({ error: "Token not found" }, 404);
-  }
+  if (!token) return c.json({ error: "Token not found" }, 404);
 
   if (token.metadataStatus === "PENDING" || token.metadataStatus === "FAILED") {
-    const metadataUri = token.tokenUri ?? liveTokenUri;
+    const metadataUri = token.tokenUri;
     if (wait && metadataUri) {
 
       const metadata = await Promise.race([
@@ -309,7 +281,7 @@ tokens.get("/:contract/:tokenId", chainScope(), async (c) => {
       take: 5,
     }),
     tokenHolders(chain, contractAddress, tokenId),
-    linkedMetadata(token.tokenUri ?? liveTokenUri),
+    linkedMetadata(token.tokenUri),
   ]);
 
   return c.json({ data: { ...serializeToken(token, activeOrders, holders, linked), holderCount, supply } });

@@ -13,6 +13,7 @@ import { createLogger } from "../../utils/logger.js";
 import { parseStandardFilter } from "./collections.standardFilter.js";
 import { includeBalances } from "./collections.tokenBalances.js";
 import { registerCollectionSyncRoutes } from "./collections-sync.js";
+import { registerCollectionAddRequestRoutes } from "./collection-add-requests.js";
 import { chainFilterScope, chainScope } from "../http/chain.js";
 import { pageQuery } from "@medialane/sdk/contract";
 
@@ -272,5 +273,6 @@ async function batchTokenBalances(chain: import("@prisma/client").Chain, contrac
 }
 
 registerCollectionSyncRoutes(collections);
+registerCollectionAddRequestRoutes(collections);
 
 export default collections;

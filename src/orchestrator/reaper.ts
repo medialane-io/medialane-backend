@@ -40,11 +40,6 @@ export async function runReaper(): Promise<void> {
   });
   if (offersExpired > 0) log.info({ count: offersExpired }, "Reaper: expired remix offers");
 
-  const { count: challengesDeleted } = await prisma.claimChallenge.deleteMany({
-    where: { expiresAt: { lt: new Date() } },
-  });
-  if (challengesDeleted > 0) log.info({ count: challengesDeleted }, "Reaper: purged expired claim challenges");
-
   const { count: noncesDeleted } = await prisma.siwsNonce.deleteMany({
     where: { expiresAt: { lt: new Date() } },
   });
