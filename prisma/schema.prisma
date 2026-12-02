@@ -335,6 +335,18 @@ model CollectionClaim {
   @@index([chain, claimantAddress])
 }
 
+model CollectionAddRequest {
+  id              String        @id @default(cuid())
+  chain           Chain         @default(STARKNET)
+  contractAddress String
+  standard        TokenStandard
+  requestCount    Int           @default(1)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([chain, contractAddress])
+}
+
 model ClaimChallenge {
   id              String   @id @default(cuid())
   chain           Chain    @default(STARKNET)
