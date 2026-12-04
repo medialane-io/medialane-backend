@@ -11,6 +11,17 @@ import {
 const ADDRESS = "0x0000000000000000000000000000000000000000000000000000000000000abc";
 const OTHER_ADDRESS = "0x0000000000000000000000000000000000000000000000000000000000000999";
 
+function baseDeps(overrides: Partial<WalletActivityDeps> = {}): WalletActivityDeps {
+  return {
+    getCursor: async () => ({ updatedAt: new Date() }),
+    markViewed: async () => {},
+    listActivity: async () => [makeRow()],
+    enqueueSync: () => {},
+    callerAddress: async () => ADDRESS,
+    ...overrides,
+  };
+}
+
 function makeApp(deps: WalletActivityDeps) {
   const app = new Hono<AppEnv>();
   app.use("*", async (c, next) => {
@@ -33,13 +44,7 @@ function makeRow(overrides: Partial<WalletActivityRow> = {}): WalletActivityRow 
 }
 
 test("returns activity for any address — no wallet-ownership check (public on-chain data)", async () => {
-  const deps: WalletActivityDeps = {
-    getCursor: async () => ({ updatedAt: new Date() }),
-    markViewed: async () => {},
-    listActivity: async () => [makeRow()],
-    enqueueSync: () => {},
-  };
-  const app = makeApp(deps);
+  const app = makeApp(baseDeps({ listActivity: async () => [makeRow()], callerAddress: async () => null }));
 
   const res = await app.request(`/v1/wallet-activity?address=${OTHER_ADDRESS}`);
   expect(res.status).toBe(200);
@@ -48,13 +53,7 @@ test("returns activity for any address — no wallet-ownership check (public on-
 });
 
 test("serializes a real row (BigInt blockNumber) without throwing", async () => {
-  const deps: WalletActivityDeps = {
-    getCursor: async () => ({ updatedAt: new Date() }),
-    markViewed: async () => {},
-    listActivity: async () => [makeRow({ blockNumber: 175n })],
-    enqueueSync: () => {},
-  };
-  const app = makeApp(deps);
+  const app = makeApp(baseDeps({ listActivity: async () => [makeRow({ blockNumber: 175n })] }));
   const res = await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
   expect(res.status).toBe(200);
   const body = (await res.json()) as { data: Array<{ blockNumber: string }> };
@@ -62,26 +61,18 @@ test("serializes a real row (BigInt blockNumber) without throwing", async () => 
 });
 
 test("400s when address is missing", async () => {
-  const deps: WalletActivityDeps = {
-    getCursor: async () => null,
-    markViewed: async () => {},
-    listActivity: async () => [],
-    enqueueSync: () => {},
-  };
-  const app = makeApp(deps);
+  const app = makeApp(baseDeps({ getCursor: async () => null, listActivity: async () => [] }));
   const res = await app.request("/v1/wallet-activity");
   expect(res.status).toBe(400);
 });
 
 test("no cursor yet (never synced) — still returns 200 with whatever's cached (empty) and enqueues a sync", async () => {
   const enqueued: Array<{ chain: string; accountAddress: string }> = [];
-  const deps: WalletActivityDeps = {
+  const app = makeApp(baseDeps({
     getCursor: async () => null,
-    markViewed: async () => {},
     listActivity: async () => [],
     enqueueSync: (chain, accountAddress) => { enqueued.push({ chain, accountAddress }); },
-  };
-  const app = makeApp(deps);
+  }));
   const res = await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
   expect(res.status).toBe(200);
   expect(enqueued).toEqual([{ chain: "STARKNET", accountAddress: ADDRESS }]);
@@ -90,13 +81,7 @@ test("no cursor yet (never synced) — still returns 200 with whatever's cached 
 test("stale cursor (older than 2 minutes) enqueues a refresh but still returns immediately", async () => {
   let enqueued = false;
   const staleDate = new Date(Date.now() - 3 * 60 * 1000);
-  const deps: WalletActivityDeps = {
-    getCursor: async () => ({ updatedAt: staleDate }),
-    markViewed: async () => {},
-    listActivity: async () => [makeRow()],
-    enqueueSync: () => { enqueued = true; },
-  };
-  const app = makeApp(deps);
+  const app = makeApp(baseDeps({ getCursor: async () => ({ updatedAt: staleDate }), enqueueSync: () => { enqueued = true; } }));
   const res = await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
   expect(res.status).toBe(200);
   expect(enqueued).toBe(true);
@@ -105,13 +90,7 @@ test("stale cursor (older than 2 minutes) enqueues a refresh but still returns i
 test("fresh cursor (within 2 minutes) does not enqueue a redundant sync", async () => {
   let enqueued = false;
   const freshDate = new Date(Date.now() - 30 * 1000);
-  const deps: WalletActivityDeps = {
-    getCursor: async () => ({ updatedAt: freshDate }),
-    markViewed: async () => {},
-    listActivity: async () => [makeRow()],
-    enqueueSync: () => { enqueued = true; },
-  };
-  const app = makeApp(deps);
+  const app = makeApp(baseDeps({ getCursor: async () => ({ updatedAt: freshDate }), enqueueSync: () => { enqueued = true; } }));
   const res = await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
   expect(res.status).toBe(200);
   expect(enqueued).toBe(false);
@@ -119,23 +98,19 @@ test("fresh cursor (within 2 minutes) does not enqueue a redundant sync", async 
 
 test("caps how much history it asks for — an account's full lifetime activity is unbounded and would otherwise be loaded into memory in one response", async () => {
   let seenLimit: number | undefined;
-  const deps: WalletActivityDeps = {
-    getCursor: async () => ({ updatedAt: new Date() }),
-    markViewed: async () => {},
+  const app = makeApp(baseDeps({
     listActivity: async (_chain, _address, limit) => {
       seenLimit = limit;
       return [];
     },
-    enqueueSync: () => {},
-  };
-  const app = makeApp(deps);
+  }));
   await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
   expect(seenLimit).toBe(MAX_WALLET_ACTIVITY_ROWS);
 });
 
 test("a chain the backend does not serve is a 400 and nothing is read or queued", async () => {
   let touched = false;
-  const deps: WalletActivityDeps = {
+  const deps = baseDeps({
     getCursor: async () => {
       touched = true;
       return null;
@@ -150,7 +125,11 @@ test("a chain the backend does not serve is a 400 and nothing is read or queued"
     enqueueSync: () => {
       touched = true;
     },
-  };
+    callerAddress: async () => {
+      touched = true;
+      return ADDRESS;
+    },
+  });
   for (const chain of ["base", "bogus", "all"]) {
     const res = await makeApp(deps).request(`/v1/wallet-activity?address=${ADDRESS}&chain=${chain}`);
     expect(res.status).toBe(400);
@@ -159,26 +138,45 @@ test("a chain the backend does not serve is a 400 and nothing is read or queued"
   expect(touched).toBe(false);
 });
 
-test("viewing a wallet records the view, so the background refresh follows views and not its own syncs", async () => {
+test("records a view when the signed-in caller is viewing their own wallet, so the background refresh follows views and not its own syncs", async () => {
   const viewed: string[] = [];
-  const deps: WalletActivityDeps = {
-    getCursor: async () => ({ updatedAt: new Date() }),
+  const app = makeApp(baseDeps({
     markViewed: async (_chain, accountAddress) => { viewed.push(accountAddress); },
-    listActivity: async () => [],
-    enqueueSync: () => {},
-  };
-  await makeApp(deps).request(`/v1/wallet-activity?address=${ADDRESS}`);
+    callerAddress: async () => ADDRESS,
+  }));
+  await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
   expect(viewed).toEqual([ADDRESS]);
+});
+
+test("does not record a view on someone else's feed, so a caller cannot reset another wallet's unseen-activity state", async () => {
+  const viewed: string[] = [];
+  const app = makeApp(baseDeps({
+    markViewed: async (_chain, accountAddress) => { viewed.push(accountAddress); },
+    callerAddress: async () => ADDRESS,
+  }));
+  const res = await app.request(`/v1/wallet-activity?address=${OTHER_ADDRESS}`);
+  expect(res.status).toBe(200);
+  expect(viewed).toEqual([]);
+});
+
+test("does not record a view for an unauthenticated reader of a public feed", async () => {
+  const viewed: string[] = [];
+  const app = makeApp(baseDeps({
+    markViewed: async (_chain, accountAddress) => { viewed.push(accountAddress); },
+    callerAddress: async () => null,
+  }));
+  const res = await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
+  expect(res.status).toBe(200);
+  expect(viewed).toEqual([]);
 });
 
 test("a wallet with no cursor yet gets one from its first sync, so there is no view to record", async () => {
   const viewed: string[] = [];
-  const deps: WalletActivityDeps = {
+  const app = makeApp(baseDeps({
     getCursor: async () => null,
     markViewed: async (_chain, accountAddress) => { viewed.push(accountAddress); },
     listActivity: async () => [],
-    enqueueSync: () => {},
-  };
-  await makeApp(deps).request(`/v1/wallet-activity?address=${ADDRESS}`);
+  }));
+  await app.request(`/v1/wallet-activity?address=${ADDRESS}`);
   expect(viewed).toEqual([]);
 });

@@ -37,6 +37,11 @@ async function ownIntent(c: { get(key: "account"): { id: string } }, id: string)
   return intent;
 }
 
+function toApiIntent(intent: TransactionIntent) {
+  const { accountId: _accountId, ...rest } = intent;
+  return rest;
+}
+
 export const NOT_THE_REQUESTERS_SIGNATURE = "That signature is not from the wallet this intent was built for";
 
 export function signatureIsRefused(proof: VerifyResult): boolean {
@@ -71,7 +76,7 @@ export function registerLifecycleRoutes(
       if (count > 0) intent.status = "EXPIRED";
     }
 
-    return c.json({ data: intent });
+    return c.json({ data: toApiIntent(intent) });
   });
 
   intents.patch("/:id/signature", validated("json", signatureSchema), async (c) => {
@@ -134,7 +139,7 @@ export function registerLifecycleRoutes(
     });
 
     log.info({ id, type: intent.type }, "Intent signed — calls populated, ready for client submission");
-    return c.json({ data: updated });
+    return c.json({ data: toApiIntent(updated) });
   });
 
   intents.patch("/:id/confirm", validated("json", confirmSchema), async (c) => {
@@ -149,7 +154,7 @@ export function registerLifecycleRoutes(
     }
 
     if (intent.status === "SUBMITTED" || intent.status === "CONFIRMED" || intent.status === "FAILED") {
-      return c.json({ data: intent });
+      return c.json({ data: toApiIntent(intent) });
     }
 
     if (intent.status !== "SIGNED") {
@@ -166,6 +171,6 @@ export function registerLifecycleRoutes(
     });
 
     log.info({ id, txHash }, "Intent submitted for background verification");
-    return c.json({ data: updated }, 202);
+    return c.json({ data: toApiIntent(updated) }, 202);
   });
 }

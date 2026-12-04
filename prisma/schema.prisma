@@ -567,7 +567,7 @@ enum IntentStatus {
 }
 
 model TransactionIntent {
-  id                  String       @id @default(cuid())
+  id                  String       @id @default(uuid())
   chain               Chain        @default(STARKNET)
   type                IntentType
   status              IntentStatus @default(PENDING)
