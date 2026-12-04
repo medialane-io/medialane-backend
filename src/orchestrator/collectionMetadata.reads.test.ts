@@ -12,7 +12,6 @@ mock.module("../db/client.js", () => ({
       findUnique: mock(async () => existing),
       update: mock(async (arg: { data: Record<string, unknown> }) => { updates.push(arg); return {}; }),
     },
-    transactionIntent: { findFirst: mock(async () => null) },
   },
 }));
 

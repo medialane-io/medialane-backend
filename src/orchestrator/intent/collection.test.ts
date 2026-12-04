@@ -10,11 +10,17 @@ mock.module("../../utils/collection.js", () => ({
 }));
 
 const pinned: unknown[] = [];
+let pinFails = false;
 mock.module("../metadataPin.js", () => ({
-  uploadJson: async (metadata: unknown) => (pinned.push(metadata), "ipfs://pinned"),
+  uploadJson: async (metadata: unknown) => {
+    if (pinFails) throw new Error("pin failed");
+    pinned.push(metadata);
+    return "ipfs://pinned";
+  },
 }));
 
 const { buildMintIntent, buildCreateCollectionIntent } = await import("./collection.js");
+const { IntentRefusal } = await import("./refusal.js");
 
 describe("buildCreateCollectionIntent without a base URI", () => {
   test("pins the standard collection metadata, linking to the owner's account page", async () => {
@@ -23,6 +29,16 @@ describe("buildCreateCollectionIntent without a base URI", () => {
     expect(pinned).toEqual([
       { name: "Club", description: "d", external_link: `https://www.medialane.io/account/${normalizeAddress("STARKNET", "0x0123")}` },
     ]);
+  });
+
+  test("refuses to deploy a collection whose metadata could not be pinned", async () => {
+    pinFails = true;
+    try {
+      const build = buildCreateCollectionIntent({ owner: "0x0123", name: "Club", symbol: "CLB", service: "pop-protocol" } as never);
+      await expect(build).rejects.toBeInstanceOf(IntentRefusal);
+    } finally {
+      pinFails = false;
+    }
   });
 });
 
