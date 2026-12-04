@@ -146,27 +146,30 @@ export async function buildMintIntent(body: MintIntentBody) {
   return { calls: [{ contractAddress, entrypoint: "mint", calldata }] };
 }
 
+const METADATA_NOT_PINNED = "We could not save the collection details. Please try again.";
+
+async function pinCollectionMetadata(body: CreateCollectionIntentBody): Promise<string> {
+  try {
+    const baseUri = await uploadJson(
+      buildCollectionMetadata({
+        name: body.name,
+        description: body.description,
+        image: body.image,
+        owner: normalizeAddress("STARKNET", body.owner),
+      }),
+    );
+    log.info({ name: body.name, baseUri }, "Collection metadata uploaded to IPFS");
+    return baseUri;
+  } catch (err) {
+    log.warn({ err }, "Failed to upload collection metadata to IPFS");
+    throw new IntentRefusal(METADATA_NOT_PINNED);
+  }
+}
+
 export async function buildCreateCollectionIntent(body: CreateCollectionIntentBody) {
   if (body.service === "drop-collection") return buildCreateDropIntent(body);
 
-  let baseUri = body.baseUri || "";
-
-  if (!baseUri) {
-    try {
-
-      baseUri = await uploadJson(
-        buildCollectionMetadata({
-          name: body.name,
-          description: body.description,
-          image: body.image,
-          owner: normalizeAddress("STARKNET", body.owner),
-        }),
-      );
-      log.info({ name: body.name, baseUri }, "Collection metadata uploaded to IPFS");
-    } catch (err) {
-      log.warn({ err }, "Failed to upload collection metadata to IPFS — proceeding with empty base_uri");
-    }
-  }
+  const baseUri = body.baseUri || await pinCollectionMetadata(body);
 
   if (isFactoryFamilyService(body.service ?? null)) {
     const family = FACTORY_FAMILY_SERVICES[body.service as FactoryFamilyServiceId];

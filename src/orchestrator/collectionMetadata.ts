@@ -141,9 +141,6 @@ async function syncErc721(chain: Chain, contractAddress: string, existing: Store
 
   const collectionMetadata = baseUri ? await fetchCollectionMetadataJson(baseUri) : null;
 
-  const resolvedName = name || existing.name || "";
-  const { description, image, owner: intentOwner } = await findIntentMetadata(resolvedName);
-
   const onChainOwner = await readOwner(chainCallAt("latest"), contractAddress);
 
   const detected = await detectTokenStandard(contractAddress);
@@ -157,16 +154,16 @@ async function syncErc721(chain: Chain, contractAddress: string, existing: Store
       name: name || existing.name || null,
       symbol: symbol || existing.symbol || null,
       baseUri: baseUri || null,
-      description: metadataString(collectionMetadata, "description") ?? description ?? undefined,
-      image: metadataString(collectionMetadata, "image") ?? existing.image ?? image ?? undefined,
+      description: metadataString(collectionMetadata, "description") ?? undefined,
+      image: metadataString(collectionMetadata, "image") ?? existing.image ?? undefined,
       attributes: (metadataAttributes(collectionMetadata) ?? undefined) as Prisma.InputJsonValue | undefined,
-      owner: existing.owner ?? intentOwner ?? onChainOwner ?? undefined,
+      owner: existing.owner ?? onChainOwner ?? undefined,
       standard,
       metadataStatus: baseUri && !collectionMetadata ? "FAILED" : "FETCHED",
     },
   });
 
-  log.debug({ chain, contractAddress, name, symbol, baseUri, description }, "Collection on-chain metadata fetched");
+  log.debug({ chain, contractAddress, name, symbol, baseUri }, "Collection on-chain metadata fetched");
 }
 
 async function failCollection(chain: Chain, contractAddress: string, err: unknown): Promise<void> {
@@ -215,28 +212,3 @@ function fetchCollectionOnChainInfo(contractAddress: string): Promise<{ name: st
   return readCollectionInfo(chainCallAt("latest"), contractAddress);
 }
 
-async function findIntentMetadata(
-  name: string
-): Promise<{ description: string | null; image: string | null; owner: string | null }> {
-  if (!name) return { description: null, image: null, owner: null };
-  try {
-    const intent = await prisma.transactionIntent.findFirst({
-      where: {
-        type: "CREATE_COLLECTION",
-        typedData: { path: ["name"], equals: name } as Prisma.JsonFilter,
-      },
-      orderBy: { createdAt: "desc" },
-      select: { typedData: true },
-    });
-
-    if (!intent) return { description: null, image: null, owner: null };
-    const td = intent.typedData as Record<string, unknown>;
-    return {
-      description: typeof td.description === "string" && td.description ? td.description : null,
-      image: typeof td.image === "string" && td.image ? td.image : null,
-      owner: typeof td.owner === "string" && td.owner ? td.owner : null,
-    };
-  } catch {
-    return { description: null, image: null, owner: null };
-  }
-}

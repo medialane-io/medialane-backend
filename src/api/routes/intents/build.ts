@@ -450,12 +450,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
           type: "CREATE_COLLECTION",
           requester: normalizeAddress("STARKNET", parsed.owner),
           accountId: c.get("account").id,
-          typedData: {
-            name: parsed.name,
-            description: parsed.description ?? null,
-            image: parsed.image ?? null,
-            owner: normalizeAddress("STARKNET", parsed.owner),
-          },
+          typedData: {},
           calls: calls as PrismaTypes.InputJsonValue,
           status: "SIGNED",
           expiresAt: ttl,
