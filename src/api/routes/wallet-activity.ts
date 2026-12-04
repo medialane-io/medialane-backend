@@ -3,6 +3,8 @@ import type { AppEnv } from "../../types/hono.js";
 import type { Chain, WalletActivityType } from "@prisma/client";
 import prisma from "../../db/client.js";
 import { normalizeAddress } from "../../utils/starknet.js";
+import { walletFromAccountLink, walletFromSignInToken } from "../../auth/walletProof.js";
+import { readSession } from "../../utils/accountSession.js";
 import { worker } from "../../orchestrator/worker.js";
 import { chainScope } from "../http/chain.js";
 
@@ -28,11 +30,16 @@ export const STALE_AFTER_MS = 2 * 60 * 1000;
 
 export const MAX_WALLET_ACTIVITY_ROWS = 200;
 
+export interface HeaderReader {
+  header(name: string): string | undefined;
+}
+
 export interface WalletActivityDeps {
   getCursor: (chain: Chain, accountAddress: string) => Promise<{ updatedAt: Date } | null>;
   markViewed: (chain: Chain, accountAddress: string) => Promise<void>;
   listActivity: (chain: Chain, accountAddress: string, limit: number) => Promise<WalletActivityRow[]>;
   enqueueSync: (chain: Chain, accountAddress: string) => void;
+  callerAddress: (req: HeaderReader, chain: Chain) => Promise<string | null>;
 }
 
 export function serializeWalletActivity(row: WalletActivityRow) {
@@ -49,7 +56,7 @@ export function createWalletActivityRoutes(deps: WalletActivityDeps): Hono<AppEn
     const address = normalizeAddress(chain, addressParam);
 
     const cursor = await deps.getCursor(chain, address);
-    if (cursor) await deps.markViewed(chain, address);
+    if (cursor && (await deps.callerAddress(c.req, chain)) === address) await deps.markViewed(chain, address);
     const isStale = !cursor || Date.now() - cursor.updatedAt.getTime() > STALE_AFTER_MS;
     if (isStale) deps.enqueueSync(chain, address);
 
@@ -72,6 +79,19 @@ const productionDeps: WalletActivityDeps = {
   listActivity: (chain, accountAddress, limit) =>
     prisma.walletActivity.findMany({ where: { chain, accountAddress }, orderBy: { timestamp: "desc" }, take: limit }),
   enqueueSync: (chain, accountAddress) => worker.enqueue({ type: "WALLET_ACTIVITY_SYNC", chain, accountAddress }),
+  callerAddress: async (req, chain) => {
+    const auth = req.header("authorization");
+    if (auth?.startsWith("Bearer ")) {
+      const wallet = walletFromSignInToken(auth.slice(7));
+      return wallet && wallet.chain === chain ? wallet.address : null;
+    }
+    const session = req.header("x-account-session");
+    if (!session) return null;
+    const read = await readSession(session);
+    if (read.verdict !== "ok") return null;
+    const wallet = await walletFromAccountLink(read.accountId);
+    return wallet && wallet.chain === chain ? wallet.address : null;
+  },
 };
 
 export const walletActivityRoutes = createWalletActivityRoutes(productionDeps);
