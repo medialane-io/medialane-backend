@@ -9,7 +9,6 @@ import { confirmKeyChange, productionKeyConfirmationDeps } from "../../portal/ap
 import { creditFromTransaction } from "../../mirror/handlers/treasuryDeposit.js";
 import { generateApiKey, replaceApiKey, revokeApiKey } from "../../utils/apiKey.js";
 import { createLogger } from "../../utils/logger.js";
-import { isPrivateOrInsecureUrl } from "../../utils/ssrf.js";
 import { StarknetUsdcScheme } from "../../payments/schemes/starknet.js";
 import { createFundingRoutes } from "./portal-funding.js";
 import { prismaFundingStore } from "../../funding/store.js";

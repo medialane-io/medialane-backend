@@ -2,10 +2,19 @@ import { createLogger } from "../utils/logger.js";
 import { toErrorMessage } from "../utils/error.js";
 import { readTextCapped } from "../utils/httpBody.js";
 import { isPrivateOrInsecureUrl, resolvesToPrivateHost } from "../utils/ssrf.js";
-import { MAX_UPLOAD_BYTES } from "@medialane/sdk";
 
 const log = createLogger("fetcher");
 const DEFAULT_TIMEOUT_MS = 10_000;
+
+/** Token metadata is a small JSON document: a response past this size is not metadata. */
+export const MAX_METADATA_BYTES = 2 * 1024 * 1024;
+
+const NOT_METADATA = /^\s*(image|video|audio|font)\/|^\s*text\/html/i;
+
+/** A media file or a web page, told apart by its Content-Type before any of it is downloaded. */
+export function isNotMetadata(contentType: string | null): boolean {
+  return contentType !== null && NOT_METADATA.test(contentType);
+}
 
 const MAX_RATE_LIMIT_RETRIES = 2;
 const DEFAULT_RETRY_DELAY_MS = 1000;
@@ -70,9 +79,16 @@ export async function fetchJson(
       return null;
     }
 
-    const { text, truncated } = await readTextCapped(res, MAX_UPLOAD_BYTES);
+    const contentType = res.headers.get("content-type");
+    if (isNotMetadata(contentType)) {
+      log.warn({ url, contentType }, "Not a metadata document — skipped without downloading it");
+      await res.body?.cancel().catch(() => {});
+      return null;
+    }
+
+    const { text, truncated } = await readTextCapped(res, MAX_METADATA_BYTES);
     if (truncated) {
-      log.warn({ url, maxBytes: MAX_UPLOAD_BYTES }, "Metadata body exceeded size cap — rejecting");
+      log.warn({ url, maxBytes: MAX_METADATA_BYTES }, "Metadata body exceeded size cap — rejecting");
       return null;
     }
     return JSON.parse(text) as Record<string, unknown>;
