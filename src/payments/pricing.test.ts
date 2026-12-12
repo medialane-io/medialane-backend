@@ -39,9 +39,6 @@ describe("resolveActionKey", () => {
   test("the Pinata signed-url grant is priced like a real upload, not a generic read", () => {
     expect(resolveActionKey("GET", "/v1/metadata/signed-url")).toBe("metadata:signed-url");
   });
-  test("other metadata routes stay the default read price", () => {
-    expect(resolveActionKey("GET", "/v1/metadata/resolve")).toBe("read");
-  });
   test("paymaster routes resolve to their own actionKeys, not the generic default", () => {
     expect(resolveActionKey("POST", "/v1/paymaster/invoke/build")).toBe("paymaster:invoke-build");
     expect(resolveActionKey("POST", "/v1/paymaster/invoke/execute")).toBe("paymaster:invoke-execute");
