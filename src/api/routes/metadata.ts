@@ -2,10 +2,8 @@ import { Hono } from "hono";
 import { PinataSDK } from "pinata";
 import { env } from "../../config/env.js";
 import { MAX_UPLOAD_BYTES } from "@medialane/sdk";
-import { resolveMetadata } from "../../discovery/index.js";
 import { createLogger } from "../../utils/logger.js";
 import { toErrorMessage } from "../../utils/error.js";
-import { isPrivateOrInsecureUrl } from "../../utils/ssrf.js";
 
 const log = createLogger("routes:metadata");
 const metadata = new Hono();
@@ -119,20 +117,6 @@ metadata.post("/upload-directory", async (c) => {
     log.error({ err }, "Failed to upload directory");
     return c.json({ error: "That upload could not be completed. Please try again." }, 500);
   }
-});
-
-metadata.get("/resolve", async (c) => {
-  const uri = c.req.query("uri");
-  if (!uri) return c.json({ error: "uri query param required" }, 400);
-
-  if (!uri.startsWith("ipfs://") && !uri.startsWith("data:")) {
-    if (isPrivateOrInsecureUrl(uri)) {
-      return c.json({ error: "Only ipfs://, data:, and https:// URIs to public hosts are supported" }, 400);
-    }
-  }
-
-  const resolved = await resolveMetadata(uri);
-  return c.json({ data: resolved });
 });
 
 export default metadata;
