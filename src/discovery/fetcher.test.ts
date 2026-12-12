@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fetchJson, retryDelayMs } from "./fetcher.js";
+import { MAX_METADATA_BYTES, fetchJson, isNotMetadata, retryDelayMs } from "./fetcher.js";
 
 function mockFetchOnce(responses: Record<string, Response>) {
   const original = globalThis.fetch;
@@ -164,5 +164,55 @@ describe("retryDelayMs", () => {
   test("waits one second when the header is missing or unreadable", () => {
     expect(retryDelayMs(null, now)).toBe(1000);
     expect(retryDelayMs("soon", now)).toBe(1000);
+  });
+});
+
+describe("fetchJson reads metadata only", () => {
+  test("a media file or a web page is told apart by its Content-Type", () => {
+    for (const type of ["video/mp4", "image/png", "audio/mpeg", "font/woff2", "text/html; charset=utf-8", " Image/JPEG"]) {
+      expect(isNotMetadata(type)).toBe(true);
+    }
+    for (const type of [null, "application/json", "text/plain", "application/octet-stream", "application/json; charset=utf-8"]) {
+      expect(isNotMetadata(type)).toBe(false);
+    }
+  });
+
+  test("a link to a video is skipped without reading its body", async () => {
+    let read = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        read = true;
+        controller.enqueue(new Uint8Array(1024));
+      },
+    }, { highWaterMark: 0 });
+    const restore = mockFetchOnce({ "https://1.1.1.1/clip": new Response(body, { headers: { "content-type": "video/mp4" } }) });
+    try {
+      expect(await fetchJson("https://1.1.1.1/clip")).toBeNull();
+      expect(read).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  test("JSON served as octet-stream, as IPFS gateways often do, is still read", async () => {
+    const restore = mockFetchOnce({
+      "https://1.1.1.1/1": new Response(JSON.stringify({ name: "Token 1" }), { headers: { "content-type": "application/octet-stream" } }),
+    });
+    try {
+      expect(await fetchJson("https://1.1.1.1/1")).toEqual({ name: "Token 1" });
+    } finally {
+      restore();
+    }
+  });
+
+  test("a response past the metadata size is refused", async () => {
+    const restore = mockFetchOnce({
+      "https://1.1.1.1/big": new Response("{}", { headers: { "content-length": String(MAX_METADATA_BYTES + 1) } }),
+    });
+    try {
+      expect(await fetchJson("https://1.1.1.1/big")).toBeNull();
+    } finally {
+      restore();
+    }
   });
 });
