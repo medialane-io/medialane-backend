@@ -97,3 +97,9 @@ export function nextStep(spec: CertificateEmissionSpec, progress: CertificateEmi
   }
   return { kind: "done" };
 }
+
+export function deliveredGuests(spec: CertificateEmissionSpec, progress: CertificateEmissionProgress): string[] {
+  return Array.from({ length: batchCount(spec) }, (_, i) => i)
+    .filter((i) => progress.batches[String(i)]?.status === "SUCCEEDED")
+    .flatMap((i) => batchGuests(spec, i));
+}

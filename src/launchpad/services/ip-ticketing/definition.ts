@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GAS, MAX_RUN_ITEMS, batchSizes, type CostTable, type PlannedStep } from "../../steps.js";
 import { fileRef, terms, type RunServiceDefinition } from "../shared-spec.js";
-import { nextStep, readProgress, runInFlight, ticketCollectionImage } from "./progress.js";
+import { nextStep, readProgress, runInFlight, ticketCollectionImage, deliveredGuests } from "./progress.js";
 import { newCollectionFields } from "../collection-metadata.js";
 
 const group = z.discriminatedUnion("kind", [
@@ -64,4 +64,5 @@ export const ipTicketing: RunServiceDefinition<IpTicketingSpec> = {
   initialProgress: () => ({ collection: {}, tier: {}, wallets: {}, batches: {} }),
   nextStep: (value, progress) => nextStep(value, readProgress(progress)),
   inFlight: (progress) => runInFlight(readProgress(progress)),
+  deliveredGuests: (value, progress) => deliveredGuests(value, readProgress(progress)),
 };

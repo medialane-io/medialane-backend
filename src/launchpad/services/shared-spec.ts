@@ -35,4 +35,5 @@ export interface RunServiceDefinition<Spec> {
   initialProgress(): unknown;
   nextStep?(spec: Spec, progress: unknown): unknown;
   inFlight(progress: unknown): boolean;
+  deliveredGuests(spec: Spec, progress: unknown): string[];
 }

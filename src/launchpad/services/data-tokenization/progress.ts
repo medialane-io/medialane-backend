@@ -177,3 +177,12 @@ export function nextStep(spec: DataTokenizationSpec, progress: DataTokenizationP
   }
   return { kind: "done" };
 }
+
+export function deliveredGuests(spec: DataTokenizationSpec, progress: DataTokenizationProgress): string[] {
+  const waiting = new Set<string>();
+  for (let i = 0; i < batchCount(spec); i++) {
+    if (progress.batches[String(i)]?.status === "SUCCEEDED") continue;
+    for (const mint of mintsInBatch(spec, i)) if (mint.guest !== null) waiting.add(mint.guest);
+  }
+  return spec.guests.filter((guest) => !waiting.has(guest));
+}

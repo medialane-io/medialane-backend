@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseRunSpec } from "../index.js";
-import type { DataTokenizationSpec } from "./definition.js";
+import { dataTokenization, type DataTokenizationSpec } from "./definition.js";
 import { RUN_BATCH_SIZE } from "../../steps.js";
 import {
   DOCUMENT_TRAIT,
@@ -204,5 +204,32 @@ describe("minting to guests", () => {
   test("a run saved before guests existed reads with no guests and no wallets", () => {
     expect(catalog([photo]).guests).toEqual([]);
     expect(readProgress({ files: {}, tokenUris: {}, batches: {} }).wallets).toEqual({});
+  });
+});
+
+describe("deliveredGuests", () => {
+  const items = Array.from({ length: 13 }, (_, i) => ({ ...photo, name: `Photo ${i}`, file: { ...photo.file, name: `p${i}.jpg` } }));
+  const succeeded = { status: "SUCCEEDED", txHash: "0x1" };
+
+  test("a guest is delivered only when every batch holding one of their mints succeeded", () => {
+    const spec = catalog(items, ["a@x.com", "b@x.com"]);
+    expect(batchCount(spec)).toBe(2);
+    const onlyFirst = readProgress({ batches: { "0": succeeded } });
+    expect(dataTokenization.deliveredGuests(spec, onlyFirst)).toEqual(["a@x.com"]);
+    const both = readProgress({ batches: { "0": succeeded, "1": succeeded } });
+    expect(dataTokenization.deliveredGuests(spec, both)).toEqual(["a@x.com", "b@x.com"]);
+  });
+
+  test("a batch that is submitted, reverted or missing delivers no one", () => {
+    const spec = catalog(items, ["a@x.com", "b@x.com"]);
+    for (const batch of [{ status: "SUBMITTED", txHash: "0x1" }, { status: "REVERTED", txHash: "0x1" }, { status: "PENDING" }]) {
+      expect(dataTokenization.deliveredGuests(spec, readProgress({ batches: { "0": batch } }))).toEqual([]);
+    }
+    expect(dataTokenization.deliveredGuests(spec, readProgress({}))).toEqual([]);
+  });
+
+  test("a run without guests delivers to no one", () => {
+    const spec = catalog([photo]);
+    expect(dataTokenization.deliveredGuests(spec, readProgress({ batches: { "0": succeeded } }))).toEqual([]);
   });
 });

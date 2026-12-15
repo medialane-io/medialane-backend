@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GAS, MAX_RUN_ITEMS, batchSizes, type CostTable, type PlannedStep } from "../../steps.js";
 import { collection, fileRef, terms, type RunServiceDefinition } from "../shared-spec.js";
-import { emptyProgress, expectedFiles, mintCount, nextStep, readProgress, runInFlight } from "./progress.js";
+import { emptyProgress, expectedFiles, mintCount, nextStep, readProgress, runInFlight, deliveredGuests } from "./progress.js";
 
 const spec = z
   .object({
@@ -76,4 +76,5 @@ export const dataTokenization: RunServiceDefinition<DataTokenizationSpec> = {
   initialProgress: emptyProgress,
   nextStep: (value, progress) => nextStep(value, readProgress(progress)),
   inFlight: (progress) => runInFlight(readProgress(progress)),
+  deliveredGuests: (value, progress) => deliveredGuests(value, readProgress(progress)),
 };

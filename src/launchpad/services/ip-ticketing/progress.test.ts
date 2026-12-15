@@ -150,3 +150,22 @@ describe("batches and metadata", () => {
     expect(() => ticketMetadata(spec, progress(), "0xabc")).toThrow();
   });
 });
+
+describe("deliveredGuests", () => {
+  const guests = Array.from({ length: 30 }, (_, i) => `g${i}@x.com`);
+  const succeeded = { status: "SUCCEEDED", txHash: "0x1" };
+
+  test("the guests of a succeeded batch are delivered, the others are not", () => {
+    const spec = parse({ guests });
+    expect(ipTicketing.deliveredGuests(spec, progress({ batches: { "0": succeeded } }))).toEqual(guests.slice(0, 25));
+    expect(ipTicketing.deliveredGuests(spec, progress({ batches: { "0": succeeded, "1": succeeded } }))).toEqual(guests);
+  });
+
+  test("a batch that is submitted, reverted, pending or missing delivers no one", () => {
+    const spec = parse({ guests });
+    for (const batch of [{ status: "SUBMITTED", txHash: "0x1" }, { status: "REVERTED", txHash: "0x1" }, { status: "PENDING" }]) {
+      expect(ipTicketing.deliveredGuests(spec, progress({ batches: { "0": batch } }))).toEqual([]);
+    }
+    expect(ipTicketing.deliveredGuests(spec, progress())).toEqual([]);
+  });
+});
