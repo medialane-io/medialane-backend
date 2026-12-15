@@ -4,7 +4,7 @@ import { join } from "path";
 
 const RECORDS = [
   "Account", "Identity", "AccountProfile", "AccountNotice", "App",
-  "ApiCredits", "ApiKey", "CreditEntry", "Payment", "FundingIntent", "LaunchpadRun",
+  "ApiCredits", "ApiKey", "Payment", "FundingIntent",
   "TransactionIntent", "Comment", "Report", "RemixOffer", "UsernameClaim",
   "CollectionSlugClaim", "CollectionClaim", "CollectionProfile", "HiddenCreator",
 ];
@@ -17,6 +17,8 @@ const PROJECTIONS = [
 ];
 
 const SECRETS = ["SiwsNonce", "EmailVerificationCode"];
+
+const DISPOSABLE = ["CreditEntry", "LaunchpadRun"];
 
 const FIRST_CHECKED_MIGRATION = "20261104120000_records_are_never_deleted";
 
@@ -42,8 +44,8 @@ function sourceFiles(dir: string): string[] {
 const lowerFirst = (s: string) => s[0]!.toLowerCase() + s.slice(1);
 
 describe("data durability", () => {
-  test("every model is exactly one of record, projection or secret", () => {
-    const classified = [...RECORDS, ...PROJECTIONS, ...SECRETS];
+  test("every model is exactly one of record, projection, secret or disposable", () => {
+    const classified = [...RECORDS, ...PROJECTIONS, ...SECRETS, ...DISPOSABLE];
     expect(new Set(classified).size).toBe(classified.length);
     expect(models.filter((m) => !classified.includes(m))).toEqual([]);
     expect(classified.filter((m) => !models.includes(m))).toEqual([]);
@@ -67,10 +69,10 @@ describe("data durability", () => {
     const problems: string[] = [];
     for (const { name, sql } of checked) {
       const archives = /CREATE TABLE\s+"?archive"?\./i.test(sql);
-      if (/DROP\s+TRIGGER/i.test(sql)) problems.push(`${name}: drops a trigger`);
       if (/DROP\s+FUNCTION\s+"?(refuse_record_delete|guard_record_table)/i.test(sql)) problems.push(`${name}: drops the guard`);
       for (const r of RECORDS) {
         const t = `"?${r}"?(?![\\w"])`;
+        if (new RegExp(`DROP\\s+TRIGGER[^;]*ON\\s+${t}`, "i").test(sql)) problems.push(`${name}: drops a trigger on ${r}`);
         if (new RegExp(`DELETE\\s+FROM\\s+${t}`, "i").test(sql)) problems.push(`${name}: deletes from ${r}`);
         if (new RegExp(`TRUNCATE[^;]*${t}`, "i").test(sql)) problems.push(`${name}: truncates ${r}`);
         if (new RegExp(`DROP\\s+TABLE[^;]*${t}`, "i").test(sql)) problems.push(`${name}: drops ${r}`);

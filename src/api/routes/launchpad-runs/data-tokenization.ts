@@ -136,12 +136,12 @@ export function dataTokenizationSteps(ctx: RunContext): RunServiceSteps<ActiveRu
         if (nextStep(active.spec, { ...active.progress, batches }).kind !== "done") {
           return c.json({ data: { index, status: "SUCCEEDED", completed: false } });
         }
-        const closed = await ctx.store.complete({
+        const report = await ctx.store.complete({
           id: active.run.id,
           apiCreditsId: active.apiCreditsId,
           status: "COMPLETED",
         });
-        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: closed?.refunded ?? 0 } });
+        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: report?.refunded ?? 0, report } });
       },
     },
   ];

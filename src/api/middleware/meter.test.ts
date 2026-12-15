@@ -60,7 +60,7 @@ function app(d: MeterDeps) {
 }
 
 describe("meter", () => {
-  test("the charge and its return are ledger entries noting the action", async () => {
+  test("the charge and its return only move the balance", async () => {
     const calls: unknown[][] = [];
     const d = deps({
       chargeForRequest: async () => ({ actionKey: "rpc:call", chain: "STARKNET", service: "ALL", unitCredits: 2, units: 10 }),
@@ -78,8 +78,8 @@ describe("meter", () => {
     await a.request("/v1/rpc");
 
     expect(calls).toEqual([
-      ["spend", "ac1", 20, undefined, { note: "rpc:call" }],
-      ["refund", "ac1", 12, undefined, { note: "rpc:call" }],
+      ["spend", "ac1", 20],
+      ["refund", "ac1", 12],
     ]);
   });
   test("the response does not wait for a returned charge", async () => {

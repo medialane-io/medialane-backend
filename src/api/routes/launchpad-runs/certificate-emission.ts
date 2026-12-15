@@ -140,12 +140,12 @@ export function certificateEmissionSteps(ctx: RunContext): RunServiceSteps<Activ
           (batch) => batch?.status !== "SUCCEEDED",
         );
         if (remaining) return c.json({ data: { index, status: "SUCCEEDED", completed: false } });
-        const closed = await ctx.store.complete({
+        const report = await ctx.store.complete({
           id: active.run.id,
           apiCreditsId: active.apiCreditsId,
           status: "COMPLETED",
         });
-        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: closed?.refunded ?? 0 } });
+        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: report?.refunded ?? 0, report } });
       },
     },
   ];

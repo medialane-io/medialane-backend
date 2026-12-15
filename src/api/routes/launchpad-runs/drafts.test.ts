@@ -90,8 +90,9 @@ describe("launchpad run drafts", () => {
     const app = appFor(store);
     await post(app, "/", { service: "data-tokenization-erc721", spec });
     expect((await post(app, "/run1/cancel", {})).status).toBe(200);
-    expect(store.runs[0]!.status).toBe("CANCELLED");
-    expect((await post(app, "/run1/cancel", {})).status).toBe(409);
+    expect(store.runs).toHaveLength(0);
+    expect(store.reports[0]!.status).toBe("CANCELLED");
+    expect((await post(app, "/run1/cancel", {})).status).toBe(404);
   });
 });
 
@@ -192,8 +193,8 @@ describe("a step that was abandoned part-way", () => {
     later(11 * MINUTE);
     const res = await post(app, "/run1/cancel", {});
     expect(res.status).toBe(200);
-    expect(store.runs[0]!.status).toBe("CANCELLED");
-    expect(store.runs[0]!.creditsSpent).toBe(0);
+    expect(store.runs).toHaveLength(0);
+    expect(store.reports[0]).toMatchObject({ status: "CANCELLED", creditsSpent: 0 });
     expect(store.balances.get("ac1")).toBe(100);
   });
 

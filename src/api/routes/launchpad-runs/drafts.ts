@@ -105,9 +105,9 @@ export function createDraftRoutes(ctx: RunContext): Hono<AppEnv> {
     const existing = await sweepAbandoned(found);
 
     if (existing.status === "DRAFT") {
-      const run = await ctx.store.cancelDraft(existing.id, apiCreditsId);
-      if (!run) return c.json({ error: "This run has already moved on" }, 409);
-      return c.json({ data: withoutCreditsId(run) });
+      const report = await ctx.store.cancelDraft(existing.id, apiCreditsId);
+      if (!report) return c.json({ error: "This run has already moved on" }, 409);
+      return c.json({ data: report });
     }
 
     if (existing.status !== "PAID" && existing.status !== "RUNNING") {
@@ -117,9 +117,9 @@ export function createDraftRoutes(ctx: RunContext): Hono<AppEnv> {
       return c.json({ error: "A batch is still being confirmed. Try again once it lands." }, 409);
     }
 
-    const closed = await ctx.store.complete({ id: existing.id, apiCreditsId, status: "CANCELLED" });
-    if (!closed) return c.json({ error: "This run is already closed" }, 409);
-    return c.json({ data: { ...(await ctx.store.get(existing.id, apiCreditsId)), refunded: closed.refunded } });
+    const report = await ctx.store.complete({ id: existing.id, apiCreditsId, status: "CANCELLED" });
+    if (!report) return c.json({ error: "This run is already closed" }, 409);
+    return c.json({ data: report });
   });
 
   app.post("/:id/checkout", validated("json", checkoutBody, { message: "Choose to pay with credits or from your wallet" }), async (c) => {

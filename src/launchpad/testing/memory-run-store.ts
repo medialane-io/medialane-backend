@@ -1,4 +1,4 @@
-import { REVERTED_STEP_CREDITS, type RunStore, type StoredRun } from "../run-store.js";
+import { REVERTED_STEP_CREDITS, reportOf, type RunReport, type RunStore, type StoredRun } from "../run-store.js";
 
 type Path = string[];
 
@@ -21,6 +21,7 @@ const deletePath = (obj: Record<string, unknown>, path: Path) => {
 
 export interface MemoryRunStore extends RunStore {
   runs: StoredRun[];
+  reports: RunReport[];
   balances: Map<string, number>;
   usage: { apiCreditsId: string; actionKey: string; credits: number }[];
   refunds: number[];
@@ -31,6 +32,7 @@ export function createMemoryRunStore(
   options: { balances?: Record<string, number>; wallets?: string[]; provisioned?: number; now?: () => Date } = {},
 ): MemoryRunStore {
   const runs: StoredRun[] = [];
+  const reports: RunReport[] = [];
   const balances = new Map(Object.entries(options.balances ?? {}));
   const usage: MemoryRunStore["usage"] = [];
   const refunds: number[] = [];
@@ -44,8 +46,16 @@ export function createMemoryRunStore(
     return run && statuses.includes(run.status) ? run : undefined;
   };
 
+  const finish = (run: StoredRun, status: RunReport["status"], refunded: number) => {
+    runs.splice(runs.indexOf(run), 1);
+    const report = reportOf(run, status, refunded, now());
+    reports.push(report);
+    return report;
+  };
+
   return {
     runs,
+    reports,
     balances,
     usage,
     refunds,
@@ -88,8 +98,7 @@ export function createMemoryRunStore(
     async cancelDraft(id, apiCreditsId) {
       const run = withStatus(id, apiCreditsId, "DRAFT");
       if (!run) return null;
-      run.status = "CANCELLED";
-      return run;
+      return finish(run, "CANCELLED", 0);
     },
 
     async countProvisioned() {
@@ -169,12 +178,11 @@ export function createMemoryRunStore(
     async complete({ id, apiCreditsId, status }) {
       const run = withStatus(id, apiCreditsId, "PAID", "RUNNING");
       if (!run) return null;
-      run.status = status;
       const refunded = Math.max(0, run.creditsHeld - run.creditsSpent);
       balances.set(apiCreditsId, (balances.get(apiCreditsId) ?? 0) + refunded);
       if (refunded > 0) usage.push({ apiCreditsId, actionKey: "launchpad:refund", credits: -refunded });
       refunds.push(refunded);
-      return { refunded };
+      return finish(run, status, refunded);
     },
   };
 }

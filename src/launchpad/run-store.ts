@@ -22,6 +22,12 @@ export interface StoredRun {
   updatedAt: Date;
 }
 
+export interface RunReport extends Omit<StoredRun, "apiCreditsId" | "updatedAt" | "status"> {
+  status: "COMPLETED" | "CANCELLED";
+  refunded: number;
+  finishedAt: Date;
+}
+
 export const STALE_PENDING_MS = 10 * 60 * 1000;
 
 export type CheckoutOutcome = "paid" | "insufficient" | "not-draft";
@@ -31,7 +37,7 @@ export interface RunStore {
   updateDraft(id: string, apiCreditsId: string, spec: unknown): Promise<StoredRun | null>;
   get(id: string, apiCreditsId: string): Promise<StoredRun | null>;
   list(apiCreditsId: string): Promise<StoredRun[]>;
-  cancelDraft(id: string, apiCreditsId: string): Promise<StoredRun | null>;
+  cancelDraft(id: string, apiCreditsId: string): Promise<RunReport | null>;
   countProvisioned(guests: string[]): Promise<number>;
   checkout(input: {
     id: string;
@@ -57,7 +63,7 @@ export interface RunStore {
     id: string;
     apiCreditsId: string;
     status: "COMPLETED" | "CANCELLED";
-  }): Promise<{ refunded: number } | null>;
+  }): Promise<RunReport | null>;
 }
 
 const runSelect = {
@@ -73,6 +79,24 @@ const runSelect = {
   createdAt: true,
   updatedAt: true,
 } as const;
+
+export function reportOf(run: StoredRun, status: RunReport["status"], refunded: number, finishedAt: Date): RunReport {
+  const { apiCreditsId: _apiCreditsId, updatedAt: _updatedAt, ...rest } = run;
+  return { ...rest, status, refunded, finishedAt };
+}
+
+async function deleteRun(
+  db: Prisma.TransactionClient | typeof prisma,
+  id: string,
+  apiCreditsId: string,
+  statuses: LaunchpadRunStatus[],
+): Promise<StoredRun | null> {
+  const [run] = await db.$queryRaw<StoredRun[]>`
+    DELETE FROM "LaunchpadRun"
+    WHERE "id" = ${id} AND "apiCreditsId" = ${apiCreditsId} AND "status"::text = ANY(${statuses})
+    RETURNING "id", "apiCreditsId", "service", "status", "spec", "quote", "creditsHeld", "creditsSpent", "progress", "createdAt", "updatedAt"`;
+  return run ?? null;
+}
 
 class CheckoutAbort extends Error {
   constructor(readonly outcome: CheckoutOutcome) {
@@ -107,12 +131,8 @@ export const prismaRunStore: RunStore = {
     }),
 
   async cancelDraft(id, apiCreditsId) {
-    const res = await prisma.launchpadRun.updateMany({
-      where: { id, apiCreditsId, status: "DRAFT" },
-      data: { status: "CANCELLED" },
-    });
-    if (res.count === 0) return null;
-    return prisma.launchpadRun.findUnique({ where: { id }, select: runSelect });
+    const run = await deleteRun(prisma, id, apiCreditsId, ["DRAFT"]);
+    return run && reportOf(run, "CANCELLED", 0, new Date());
   },
 
   async countProvisioned(guests) {
@@ -135,7 +155,7 @@ export const prismaRunStore: RunStore = {
         });
         if (moved.count === 0) throw new CheckoutAbort("not-draft");
 
-        const paid = await spend(apiCreditsId, quote.total, tx, { launchpadRunId: id });
+        const paid = await spend(apiCreditsId, quote.total, tx);
         if (!paid) throw new CheckoutAbort("insufficient");
       });
       return "paid";
@@ -215,7 +235,7 @@ export const prismaRunStore: RunStore = {
     await prisma.$transaction(async (tx) => {
       const run = await tx.launchpadRun.findFirst({ where: { id, apiCreditsId }, select: { id: true } });
       if (!run) return;
-      const paid = await spend(apiCreditsId, REVERTED_STEP_CREDITS, tx, { launchpadRunId: id });
+      const paid = await spend(apiCreditsId, REVERTED_STEP_CREDITS, tx);
       const returned = paid ? credits : Math.max(0, credits - REVERTED_STEP_CREDITS);
       await tx.$executeRaw`
         UPDATE "LaunchpadRun"
@@ -226,23 +246,11 @@ export const prismaRunStore: RunStore = {
 
   async complete({ id, apiCreditsId, status }) {
     return prisma.$transaction(async (tx) => {
-      const run = await tx.launchpadRun.findFirst({
-        where: { id, apiCreditsId, status: { in: ["PAID", "RUNNING"] } },
-        select: { creditsHeld: true, creditsSpent: true },
-      });
+      const run = await deleteRun(tx, id, apiCreditsId, ["PAID", "RUNNING"]);
       if (!run) return null;
-
-      const moved = await tx.launchpadRun.updateMany({
-        where: { id, apiCreditsId, status: { in: ["PAID", "RUNNING"] } },
-        data: { status },
-      });
-      if (moved.count === 0) return null;
-
       const refunded = Math.max(0, run.creditsHeld - run.creditsSpent);
-      if (refunded > 0) {
-        await refund(apiCreditsId, refunded, tx, { launchpadRunId: id });
-      }
-      return { refunded };
+      if (refunded > 0) await refund(apiCreditsId, refunded, tx);
+      return reportOf(run, status, refunded, new Date());
     });
   },
 
