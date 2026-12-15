@@ -103,3 +103,9 @@ export function nextStep(spec: IpTicketingSpec, progress: IpTicketingProgress): 
   }
   return { kind: "done" };
 }
+
+export function deliveredGuests(spec: IpTicketingSpec, progress: IpTicketingProgress): string[] {
+  return Array.from({ length: batchCount(spec) }, (_, i) => i)
+    .filter((i) => progress.batches[String(i)]?.status === "SUCCEEDED")
+    .flatMap((i) => batchGuests(spec, i));
+}

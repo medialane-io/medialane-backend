@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GAS, MAX_RUN_ITEMS, batchSizes, type CostTable, type PlannedStep } from "../../steps.js";
 import { fileRef, collection, terms, type RunServiceDefinition } from "../shared-spec.js";
-import { certificateCollectionImage, nextStep, readProgress, runInFlight } from "./progress.js";
+import { certificateCollectionImage, nextStep, readProgress, runInFlight, deliveredGuests } from "./progress.js";
 
 const spec = z.object({
   collection,
@@ -47,4 +47,5 @@ export const certificateEmission: RunServiceDefinition<CertificateEmissionSpec> 
   initialProgress: () => ({ wallets: {}, batches: {} }),
   nextStep: (value, progress) => nextStep(value, readProgress(progress)),
   inFlight: (progress) => runInFlight(readProgress(progress)),
+  deliveredGuests: (value, progress) => deliveredGuests(value, readProgress(progress)),
 };

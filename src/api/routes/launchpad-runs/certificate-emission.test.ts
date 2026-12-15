@@ -245,7 +245,9 @@ describe("guest wallets", () => {
   test("preparing a wallet spends its credits once, and records the address", async () => {
     const w = await withMetadata();
     const before = w.runs[0]!.creditsSpent;
-    expect((await json(w.app, "POST", "/run1/recipients", wallet("ana@x.com"))).status).toBe(201);
+    const res = await json(w.app, "POST", "/run1/recipients", wallet("ana@x.com"));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ data: { recipient: "ana@x.com", ready: true } });
     expect(w.runs[0]!.creditsSpent).toBe(before + PRICE * 3);
     expect((w.runs[0]!.progress as { wallets: Record<string, string> }).wallets["ana@x.com"]).toBe("0xa1");
     expect((await json(w.app, "POST", "/run1/recipients", wallet("ana@x.com"))).status).toBe(409);
@@ -296,6 +298,11 @@ describe("issuing the certificates", () => {
     const done = ((await confirmed.json()) as { data: { completed: boolean; report: { id: string; status: string; creditsSpent: number } } }).data;
     expect(done.completed).toBe(true);
     expect(done.report).toMatchObject({ id: "run1", status: "COMPLETED", creditsSpent: HELD });
+    const { recipients } = done.report as unknown as { recipients: { recipient: string; status: string }[] };
+    expect(recipients).toHaveLength(2);
+    expect(recipients.every((r) => r.status === "DELIVERED")).toBe(true);
+    expect(JSON.stringify(done.report)).not.toContain("0xa1");
+    expect(JSON.stringify(done.report)).not.toContain("0xa2");
     expect(w.runs).toHaveLength(0);
     expect(w.refunds).toEqual([0]);
   });

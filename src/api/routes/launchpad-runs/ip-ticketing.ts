@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { publicReport } from "../../../launchpad/present.js";
 import { createLogger } from "../../../utils/logger.js";
 import { normalizeAddress } from "../../../utils/starknet.js";
 import { COLLECTION_DEPLOYED_SELECTOR } from "../../../config/constants.js";
@@ -180,7 +181,7 @@ export function ipTicketingSteps(ctx: RunContext): RunServiceSteps<ActiveRun> {
           apiCreditsId: active.apiCreditsId,
           status: "COMPLETED",
         });
-        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: report?.refunded ?? 0, report } });
+        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: report?.refunded ?? 0, report: report && publicReport(report) } });
       },
     },
   ];
@@ -276,7 +277,7 @@ export function ipTicketingSteps(ctx: RunContext): RunServiceSteps<ActiveRun> {
         }
 
         await record(active, path, result.walletAddress);
-        return c.json({ data: { recipient, walletAddress: result.walletAddress } }, 201);
+        return c.json({ data: { recipient, ready: true } }, 201);
       });
     },
   };
