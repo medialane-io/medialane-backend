@@ -245,7 +245,9 @@ describe("guest wallets", () => {
   test("preparing a wallet spends its credits once, and records the address", async () => {
     const w = await withMetadata();
     const before = w.runs[0]!.creditsSpent;
-    expect((await json(w.app, "POST", "/run1/recipients", wallet("ana@x.com"))).status).toBe(201);
+    const res = await json(w.app, "POST", "/run1/recipients", wallet("ana@x.com"));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ data: { recipient: "ana@x.com", ready: true } });
     expect(w.runs[0]!.creditsSpent).toBe(before + PRICE * 3);
     expect((w.runs[0]!.progress as { wallets: Record<string, string> }).wallets["ana@x.com"]).toBe("0xa1");
     expect((await json(w.app, "POST", "/run1/recipients", wallet("ana@x.com"))).status).toBe(409);

@@ -276,7 +276,7 @@ export function ipTicketingSteps(ctx: RunContext): RunServiceSteps<ActiveRun> {
         }
 
         await record(active, path, result.walletAddress);
-        return c.json({ data: { recipient, walletAddress: result.walletAddress } }, 201);
+        return c.json({ data: { recipient, ready: true } }, 201);
       });
     },
   };

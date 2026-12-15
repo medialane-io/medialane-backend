@@ -241,7 +241,7 @@ export function certificateEmissionSteps(ctx: RunContext): RunServiceSteps<Activ
         }
 
         await record(active, path, result.walletAddress);
-        return c.json({ data: { recipient, walletAddress: result.walletAddress } }, 201);
+        return c.json({ data: { recipient, ready: true } }, 201);
       });
     },
   };

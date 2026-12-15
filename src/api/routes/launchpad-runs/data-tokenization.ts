@@ -235,7 +235,7 @@ export function dataTokenizationSteps(ctx: RunContext): RunServiceSteps<ActiveRu
         }
 
         await record(active, path, result.walletAddress);
-        return c.json({ data: { recipient, walletAddress: result.walletAddress } }, 201);
+        return c.json({ data: { recipient, ready: true } }, 201);
       });
 
       app.get("/batches/:index", async (c) => {

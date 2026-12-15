@@ -419,7 +419,9 @@ describe("minting to guests", () => {
   test("preparing a guest's wallet spends its credits once, in any case of the email", async () => {
     const w = await guestRun();
     const before = spent(w);
-    expect((await json(w.app, "POST", "/run1/guests", { recipient: "ANA@x.com" })).status).toBe(201);
+    const res = await json(w.app, "POST", "/run1/guests", { recipient: "ANA@x.com" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ data: { recipient: "ana@x.com", ready: true } });
     expect(spent(w)).toBe(before + 2 * 3);
     expect(walletsOf(w)["ana@x.com"]).toBe("0xa1");
     expect((await json(w.app, "POST", "/run1/guests", { recipient: "ana@x.com" })).status).toBe(409);
