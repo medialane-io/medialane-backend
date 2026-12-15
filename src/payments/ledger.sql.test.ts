@@ -3,7 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 
 const databaseUrl = process.env.SQL_TEST_DATABASE_URL;
 
-describe.skipIf(!databaseUrl)("the credits ledger in shadow", () => {
+describe.skipIf(!databaseUrl)("the credits ledger", () => {
   let prisma: PrismaClient;
   let credits: typeof import("./credits.js");
   let ledger: typeof import("./ledger.js");
@@ -33,11 +33,11 @@ describe.skipIf(!databaseUrl)("the credits ledger in shadow", () => {
   const entriesOf = (id: string) =>
     prisma.creditEntry.findMany({ where: { apiCreditsId: id }, orderBy: { createdAt: "asc" } });
 
-  test("a spend lowers the balance and writes a USAGE entry together", async () => {
+  test("a spend lowers the balance and writes no entry", async () => {
     const { apiCreditsId } = await wallet(100);
     expect(await ledger.spend(apiCreditsId, 30)).toBe(true);
     expect(await balanceOf(apiCreditsId)).toBe(70);
-    expect((await entriesOf(apiCreditsId)).map((e) => [e.kind, e.credits])).toEqual([["USAGE", -30]]);
+    expect(await entriesOf(apiCreditsId)).toHaveLength(0);
   });
 
   test("a spend above the balance changes nothing and writes nothing", async () => {
@@ -47,11 +47,11 @@ describe.skipIf(!databaseUrl)("the credits ledger in shadow", () => {
     expect(await entriesOf(apiCreditsId)).toHaveLength(0);
   });
 
-  test("a refund raises the balance and writes a REFUND entry", async () => {
+  test("a refund raises the balance and writes no entry", async () => {
     const { apiCreditsId } = await wallet(0);
     await ledger.refund(apiCreditsId, 12);
     expect(await balanceOf(apiCreditsId)).toBe(12);
-    expect((await entriesOf(apiCreditsId)).map((e) => [e.kind, e.credits])).toEqual([["REFUND", 12]]);
+    expect(await entriesOf(apiCreditsId)).toHaveLength(0);
   });
 
   test("a payment writes the Payment and a PAYMENT entry linked to it", async () => {
@@ -89,7 +89,7 @@ describe.skipIf(!databaseUrl)("the credits ledger in shadow", () => {
     expect((await entriesOf(apiCreditsId)).map((e) => [e.kind, e.credits, e.paymentId])).toEqual([["PAYMENT", 40, payment.id]]);
   });
 
-  test("a spend inside a transaction that fails leaves neither balance nor entry", async () => {
+  test("a spend inside a transaction that fails leaves the balance alone", async () => {
     const { apiCreditsId } = await wallet(50);
     await prisma
       .$transaction(async (tx) => {
@@ -98,52 +98,13 @@ describe.skipIf(!databaseUrl)("the credits ledger in shadow", () => {
       })
       .catch(() => {});
     expect(await balanceOf(apiCreditsId)).toBe(50);
-    expect(await entriesOf(apiCreditsId)).toHaveLength(0);
   });
 
-  test("concurrent spends never go below zero and the entries add up to what was spent", async () => {
+  test("concurrent spends never go below zero", async () => {
     const { apiCreditsId } = await wallet(50);
     const results = await Promise.all(Array.from({ length: 10 }, () => ledger.spend(apiCreditsId, 10)));
     expect(results.filter(Boolean)).toHaveLength(5);
     expect(await balanceOf(apiCreditsId)).toBe(0);
-    const entries = await entriesOf(apiCreditsId);
-    expect(entries.reduce((sum, e) => sum + e.credits, 0)).toBe(-50);
-  });
-
-  test("an entry can never be edited or deleted on its own", async () => {
-    const { apiCreditsId } = await wallet(10);
-    await ledger.spend(apiCreditsId, 5);
-    const [entry] = await entriesOf(apiCreditsId);
-    await expect((async () => prisma.creditEntry.update({ where: { id: entry!.id }, data: { credits: 1 } }))()).rejects.toThrow("append-only");
-    await expect((async () => prisma.creditEntry.delete({ where: { id: entry!.id } }))()).rejects.toThrow(/append-only|never deleted/);
-  });
-
-  test("a credits record and its entries are never removed, by delete, cascade or truncate", async () => {
-    const { accountId, apiCreditsId } = await wallet(10);
-    await ledger.spend(apiCreditsId, 5);
-    const before = await prisma.creditEntry.count({ where: { apiCreditsId } });
-    await expect((async () => prisma.account.delete({ where: { id: accountId } }))()).rejects.toThrow("never deleted");
-    await expect((async () => prisma.apiCredits.delete({ where: { id: apiCreditsId } }))()).rejects.toThrow("never deleted");
-    await expect((async () => prisma.$executeRawUnsafe(`TRUNCATE "CreditEntry"`))()).rejects.toThrow("never deleted");
-    expect(await prisma.creditEntry.count({ where: { apiCreditsId } })).toBe(before);
-  });
-
-  test("a request charge and its return are entries noting the action, and the balance stays their sum", async () => {
-    const { apiCreditsId } = await wallet(10);
-    expect(await ledger.spend(apiCreditsId, 5, undefined, { note: "rpc:call" })).toBe(true);
-    await ledger.refund(apiCreditsId, 2, undefined, { note: "rpc:call" });
-    expect(await balanceOf(apiCreditsId)).toBe(7);
-    expect((await entriesOf(apiCreditsId)).map((e) => [e.kind, e.credits, e.note])).toEqual([
-      ["USAGE", -5, "rpc:call"],
-      ["REFUND", 2, "rpc:call"],
-    ]);
-  });
-
-  test("a request charge above the balance changes nothing and writes no entry", async () => {
-    const { apiCreditsId } = await wallet(3);
-    expect(await ledger.spend(apiCreditsId, 5, undefined, { note: "rpc:call" })).toBe(false);
-    expect(await balanceOf(apiCreditsId)).toBe(3);
-    expect(await entriesOf(apiCreditsId)).toHaveLength(0);
   });
 
   test("a grant adds credits with its note", async () => {

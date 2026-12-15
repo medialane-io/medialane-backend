@@ -57,8 +57,7 @@ export function meter(deps: MeterDeps = {
       }
     }
 
-    const entry = { note: charge.actionKey };
-    const paid = await spend(apiCredits.id, cost, undefined, entry);
+    const paid = await spend(apiCredits.id, cost);
     if (!paid) {
       c.header("X-Credits-Remaining", "0");
       return c.json(
@@ -88,7 +87,7 @@ export function meter(deps: MeterDeps = {
         c.header("X-Credits-Remaining", String(Math.max(0, apiCredits.creditBalance - kept)));
       }
       if (owed > 0) {
-        void refund(apiCredits.id, owed, undefined, entry).catch((settleErr) =>
+        void refund(apiCredits.id, owed).catch((settleErr) =>
           log.error({ settleErr, apiCredits: apiCredits.id, kept, owed, path: c.req.path }, "usage settlement failed"),
         );
       }

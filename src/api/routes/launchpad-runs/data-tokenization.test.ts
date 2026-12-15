@@ -226,9 +226,10 @@ describe("executing a paid run", () => {
 
     w.setReceipt("SUCCEEDED");
     const confirmed = await json(w.app, "POST", "/run1/batches/0/confirm");
-    expect(((await confirmed.json()) as { data: { completed: boolean } }).data.completed).toBe(true);
-    expect(w.runs[0]!.status).toBe("COMPLETED");
-    expect(w.runs[0]!.creditsSpent).toBe(HELD);
+    const done = ((await confirmed.json()) as { data: { completed: boolean; report: { id: string; status: string; creditsSpent: number } } }).data;
+    expect(done.completed).toBe(true);
+    expect(done.report).toMatchObject({ id: "run1", status: "COMPLETED", creditsSpent: HELD });
+    expect(w.runs).toHaveLength(0);
     expect(w.refunds).toEqual([0]);
   });
 
@@ -263,7 +264,8 @@ describe("executing a paid run", () => {
     const balanceBefore = fresh.balances.get("ac1")!;
     const cancelled = await json(fresh.app, "POST", "/run1/cancel");
     expect(cancelled.status).toBe(200);
-    expect(fresh.runs[0]!.status).toBe("CANCELLED");
+    expect(((await cancelled.json()) as { data: { status: string } }).data.status).toBe("CANCELLED");
+    expect(fresh.runs).toHaveLength(0);
     expect(fresh.balances.get("ac1")).toBe(balanceBefore + HELD - 2);
   });
 });

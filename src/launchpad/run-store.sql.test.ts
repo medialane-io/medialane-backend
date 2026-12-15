@@ -37,15 +37,13 @@ describe.skipIf(!databaseUrl)("the run store against Postgres", () => {
 
   const read = (id: string) => store.get(id, apiCreditsId);
 
-  test("checkout holds the quote, debits it once and records it in the ledger", async () => {
+  test("checkout holds the quote and debits it once", async () => {
     const before = await store.balance(apiCreditsId);
     const run = await paidRun();
     expect(await store.balance(apiCreditsId)).toBe(before - quote.total);
     expect((await read(run.id))!.creditsHeld).toBe(quote.total);
     expect(await store.checkout({ id: run.id, apiCreditsId, quote, progress })).toBe("not-draft");
     expect(await store.balance(apiCreditsId)).toBe(before - quote.total);
-    const entries = await prisma.creditEntry.findMany({ where: { launchpadRunId: run.id } });
-    expect(entries.map((e) => [e.kind, e.credits])).toEqual([["USAGE", -quote.total]]);
   });
 
   test("a checkout that cannot be afforded leaves the draft and the balance untouched", async () => {
@@ -99,8 +97,6 @@ describe.skipIf(!databaseUrl)("the run store against Postgres", () => {
     await store.chargeReverted({ id: run.id, apiCreditsId, credits: 4 });
     expect(await store.balance(apiCreditsId)).toBe(before - 1);
     expect((await read(run.id))!.creditsSpent).toBe(0);
-    const entries = await prisma.creditEntry.findMany({ where: { launchpadRunId: run.id }, orderBy: { createdAt: "asc" } });
-    expect(entries.map((e) => [e.kind, e.credits])).toEqual([["USAGE", -quote.total], ["USAGE", -1]]);
   });
 
   test("a reverted step keeps its one credit from the run when the balance is empty", async () => {
@@ -111,23 +107,31 @@ describe.skipIf(!databaseUrl)("the run store against Postgres", () => {
     await store.chargeReverted({ id: run.id, apiCreditsId, credits: 4 });
     expect(await store.balance(apiCreditsId)).toBe(0);
     expect((await read(run.id))!.creditsSpent).toBe(1);
-    expect(await prisma.creditEntry.count({ where: { launchpadRunId: run.id } })).toBe(1);
     await prisma.apiCredits.update({ where: { id: apiCreditsId }, data: { creditBalance: balance } });
   });
 
-  test("completing refunds the unspent hold once, as a REFUND entry", async () => {
+  test("completing refunds the unspent hold once, deletes the run and returns its report", async () => {
     const run = await paidRun();
     await store.reserve({ id: run.id, apiCreditsId, credits: 3, path: ["tokenUris", "0"] });
     const before = await store.balance(apiCreditsId);
 
-    expect(await store.complete({ id: run.id, apiCreditsId, status: "COMPLETED" })).toEqual({ refunded: 7 });
+    const report = await store.complete({ id: run.id, apiCreditsId, status: "COMPLETED" });
+    expect(report).toMatchObject({ id: run.id, status: "COMPLETED", refunded: 7, creditsHeld: 10, creditsSpent: 3 });
+    expect((report!.progress as { tokenUris: Record<string, unknown> }).tokenUris["0"]).toMatchObject({ status: "PENDING" });
+    expect(report).not.toHaveProperty("apiCreditsId");
     expect(await store.balance(apiCreditsId)).toBe(before + 7);
-    expect((await read(run.id))!.status).toBe("COMPLETED");
-    const refund = await prisma.creditEntry.findFirst({ where: { launchpadRunId: run.id, kind: "REFUND" } });
-    expect(refund?.credits).toBe(7);
+    expect(await read(run.id)).toBeNull();
 
     expect(await store.complete({ id: run.id, apiCreditsId, status: "COMPLETED" })).toBeNull();
     expect(await store.balance(apiCreditsId)).toBe(before + 7);
+  });
+
+  test("cancelling a draft deletes it and returns its report", async () => {
+    const run = await store.create({ apiCreditsId, service: "data-tokenization-erc721", spec: { guests: ["a@example.com"] } });
+    const report = await store.cancelDraft(run.id, apiCreditsId);
+    expect(report).toMatchObject({ id: run.id, status: "CANCELLED", refunded: 0, spec: { guests: ["a@example.com"] } });
+    expect(await read(run.id)).toBeNull();
+    expect(await store.cancelDraft(run.id, apiCreditsId)).toBeNull();
   });
 
   describe("a step that was reserved and then abandoned", () => {

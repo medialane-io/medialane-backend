@@ -293,9 +293,10 @@ describe("issuing the certificates", () => {
     expect((await json(w.app, "POST", "/run1/batches/0/confirm")).status).toBe(202);
     w.setReceipt("SUCCEEDED");
     const confirmed = await json(w.app, "POST", "/run1/batches/0/confirm");
-    expect(((await confirmed.json()) as { data: { completed: boolean } }).data.completed).toBe(true);
-    expect(w.runs[0]!.status).toBe("COMPLETED");
-    expect(w.runs[0]!.creditsSpent).toBe(HELD);
+    const done = ((await confirmed.json()) as { data: { completed: boolean; report: { id: string; status: string; creditsSpent: number } } }).data;
+    expect(done.completed).toBe(true);
+    expect(done.report).toMatchObject({ id: "run1", status: "COMPLETED", creditsSpent: HELD });
+    expect(w.runs).toHaveLength(0);
     expect(w.refunds).toEqual([0]);
   });
 
