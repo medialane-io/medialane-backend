@@ -17,12 +17,13 @@ const NONE: LinkedMetadata = { description: null, externalUrl: null };
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
 
 export async function linkedMetadata(
-  tokenUri: string | null,
+  tokenUri: () => Promise<string | null>,
   deps: LinkedMetadataDeps = defaultDeps,
 ): Promise<LinkedMetadata> {
-  if (!tokenUri) return NONE;
   const read = async (): Promise<LinkedMetadata> => {
-    const metadata = await deps.metadata(tokenUri);
+    const uri = await tokenUri();
+    if (!uri) return NONE;
+    const metadata = await deps.metadata(uri);
     return { description: text(metadata?.description), externalUrl: text(metadata?.external_url) };
   };
   let timer: ReturnType<typeof setTimeout> | undefined;

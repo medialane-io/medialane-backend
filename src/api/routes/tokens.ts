@@ -12,6 +12,8 @@ import { chainWhere } from "../utils/chainFilter.js";
 import { tokenHolders, tokenBalanceOf } from "../utils/tokenHolders.js";
 import { storedImage } from "../../utils/onchainContent.js";
 import { linkedMetadata } from "../utils/linkedMetadata.js";
+import { chainCallAt } from "../../chainRead/call.js";
+import { readTokenUri } from "../../chainRead/tokenUri.js";
 import { chainFilterScope, chainScope } from "../http/chain.js";
 import { pageQuery } from "@medialane/sdk/contract";
 import { SLUG_TO_IP_TYPE } from "../utils/ipTypes.js";
@@ -275,13 +277,14 @@ tokens.get("/:contract/:tokenId", chainScope(), async (c) => {
     }
   }
 
+  const { tokenUri, collection } = token;
   const [activeOrders, { holders, holderCount, supply }, linked] = await Promise.all([
     prisma.order.findMany({
       where: { chain, nftContract: contractAddress, nftTokenId: tokenId, status: "ACTIVE" },
       take: 5,
     }),
     tokenHolders(chain, contractAddress, tokenId),
-    linkedMetadata(token.tokenUri),
+    linkedMetadata(async () => tokenUri ?? readTokenUri(chainCallAt("pre_confirmed"), contractAddress, tokenId, collection)),
   ]);
 
   return c.json({ data: { ...serializeToken(token, activeOrders, holders, linked), holderCount, supply } });
