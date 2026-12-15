@@ -365,6 +365,11 @@ describe("issuing the tickets", () => {
     const done = ((await confirmed.json()) as { data: { completed: boolean; report: { id: string; status: string; creditsSpent: number } } }).data;
     expect(done.completed).toBe(true);
     expect(done.report).toMatchObject({ id: "run1", status: "COMPLETED", creditsSpent: HELD });
+    const { recipients } = done.report as unknown as { recipients: { recipient: string; status: string }[] };
+    expect(recipients).toHaveLength(2);
+    expect(recipients.every((r) => r.status === "DELIVERED")).toBe(true);
+    expect(JSON.stringify(done.report)).not.toContain("0xa1");
+    expect(JSON.stringify(done.report)).not.toContain("0xa2");
     expect(w.runs).toHaveLength(0);
     expect(w.refunds).toEqual([0]);
   });

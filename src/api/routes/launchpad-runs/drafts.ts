@@ -4,6 +4,7 @@ import type { AppEnv } from "../../../types/hono.js";
 import type { StoredRun } from "../../../launchpad/run-store.js";
 import { STALE_PENDING_MS } from "../../../launchpad/run-store.js";
 import { pendingPaths } from "../../../launchpad/pending.js";
+import { publicReport, publicRun } from "../../../launchpad/present.js";
 import { RUN_SERVICES, definitionOf, parseRunSpec, quoteRun } from "../../../launchpad/services/index.js";
 import { ownRun, specError, type RunContext } from "./context.js";
 import { validated } from "../../http/validate.js";
@@ -34,12 +35,12 @@ export function createDraftRoutes(ctx: RunContext): Hono<AppEnv> {
     return released > 0 ? ((await ctx.store.get(run.id, run.apiCreditsId)) ?? run) : run;
   };
 
-  const withoutCreditsId = <T extends { apiCreditsId: string }>(run: T): Omit<T, "apiCreditsId"> => {
+  const publicView = <T extends { apiCreditsId: string; progress: unknown }>(run: T): Omit<T, "apiCreditsId"> => {
     const { apiCreditsId: _internal, ...rest } = run;
-    return rest;
+    return publicRun(rest);
   };
 
-  const present = async (run: StoredRun) => withoutCreditsId(await presentWithQuote(run));
+  const present = async (run: StoredRun) => publicView(await presentWithQuote(run));
 
   const presentWithQuote = async (run: StoredRun) => {
     if (run.status === "DRAFT") {
@@ -74,7 +75,7 @@ export function createDraftRoutes(ctx: RunContext): Hono<AppEnv> {
   });
 
   app.get("/", async (c) => {
-    return c.json({ data: (await ctx.store.list(c.get("apiCredits").id)).map(withoutCreditsId) });
+    return c.json({ data: (await ctx.store.list(c.get("apiCredits").id)).map(publicView) });
   });
 
   app.get("/:id", async (c) => {
@@ -107,7 +108,7 @@ export function createDraftRoutes(ctx: RunContext): Hono<AppEnv> {
     if (existing.status === "DRAFT") {
       const report = await ctx.store.cancelDraft(existing.id, apiCreditsId);
       if (!report) return c.json({ error: "This run has already moved on" }, 409);
-      return c.json({ data: report });
+      return c.json({ data: publicReport(report) });
     }
 
     if (existing.status !== "PAID" && existing.status !== "RUNNING") {
@@ -119,7 +120,7 @@ export function createDraftRoutes(ctx: RunContext): Hono<AppEnv> {
 
     const report = await ctx.store.complete({ id: existing.id, apiCreditsId, status: "CANCELLED" });
     if (!report) return c.json({ error: "This run is already closed" }, 409);
-    return c.json({ data: report });
+    return c.json({ data: publicReport(report) });
   });
 
   app.post("/:id/checkout", validated("json", checkoutBody, { message: "Choose to pay with credits or from your wallet" }), async (c) => {

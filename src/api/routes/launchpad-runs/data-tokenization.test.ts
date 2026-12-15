@@ -228,7 +228,7 @@ describe("executing a paid run", () => {
     const confirmed = await json(w.app, "POST", "/run1/batches/0/confirm");
     const done = ((await confirmed.json()) as { data: { completed: boolean; report: { id: string; status: string; creditsSpent: number } } }).data;
     expect(done.completed).toBe(true);
-    expect(done.report).toMatchObject({ id: "run1", status: "COMPLETED", creditsSpent: HELD });
+    expect(done.report).toMatchObject({ id: "run1", status: "COMPLETED", creditsSpent: HELD, recipients: [] });
     expect(w.runs).toHaveLength(0);
     expect(w.refunds).toEqual([0]);
   });

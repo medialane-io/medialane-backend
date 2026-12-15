@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { publicReport } from "../../../launchpad/present.js";
 import { createLogger } from "../../../utils/logger.js";
 import { normalizeAddress } from "../../../utils/starknet.js";
 import { encodeByteArray } from "../../../orchestrator/intent/shared.js";
@@ -141,7 +142,7 @@ export function dataTokenizationSteps(ctx: RunContext): RunServiceSteps<ActiveRu
           apiCreditsId: active.apiCreditsId,
           status: "COMPLETED",
         });
-        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: report?.refunded ?? 0, report } });
+        return c.json({ data: { index, status: "SUCCEEDED", completed: true, refunded: report?.refunded ?? 0, report: report && publicReport(report) } });
       },
     },
   ];

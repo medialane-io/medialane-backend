@@ -195,6 +195,7 @@ describe("a step that was abandoned part-way", () => {
     expect(res.status).toBe(200);
     expect(store.runs).toHaveLength(0);
     expect(store.reports[0]).toMatchObject({ status: "CANCELLED", creditsSpent: 0 });
+    expect(((await res.json()) as { data: { recipients: unknown[] } }).data.recipients).toEqual([]);
     expect(store.balances.get("ac1")).toBe(100);
   });
 
@@ -240,5 +241,17 @@ describe("what a run response shows", () => {
     expect(cancelled.status).toBe(200);
     expect(hasInternalId(await cancelled.json())).toBe(false);
   });
-});
 
+  test("a run's stored wallets show only as READY, in the run and in the list", async () => {
+    const store = createMemoryRunStore({ balances: { ac1: 100 } });
+    const app = appFor(store);
+    await post(app, "/", { service: "data-tokenization-erc721", spec });
+    await post(app, "/run1/checkout", { method: "credits" });
+    await store.record("run1", "ac1", ["wallets", "ana@x.com"], "0xa1");
+    for (const path of ["/run1", "/"]) {
+      const text = await (await app.request(path)).text();
+      expect(text).not.toContain("0xa1");
+      expect(text).toContain('"ana@x.com":"READY"');
+    }
+  });
+});
