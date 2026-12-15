@@ -70,11 +70,12 @@ describe("POST /v1/business/provisioning", () => {
     const res = await issue(makeApp(deps), "ana@example.com");
     expect(res.status).toBe(201);
     const key = provisioningKeyWith(SECRET, "acct-ana@example.com");
-    const { data } = (await res.json()) as { data: { walletAddress: string } };
-    expect(BigInt(data.walletAddress)).toBe(BigInt(key.walletAddress));
+    const body = await res.json();
+    expect(body).toEqual({ data: { chain: "STARKNET", ready: true } });
+    expect(JSON.stringify(body).toLowerCase()).not.toContain(BigInt(key.walletAddress).toString(16));
     expect(accounts.get("ana@example.com")?.accountId).toBe("acct-ana@example.com");
     expect(deployed).toHaveLength(1);
-    expect(linked).toEqual([{ walletAddress: data.walletAddress, accountId: "acct-ana@example.com" }]);
+    expect(linked).toEqual([{ walletAddress: normalizeAddress("STARKNET", key.walletAddress), accountId: "acct-ana@example.com" }]);
   });
 
   test("reuses the wallet the account already has, for one credit", async () => {
@@ -83,7 +84,9 @@ describe("POST /v1/business/provisioning", () => {
     const { app, billed } = billingApp(deps);
     const res = await issue(app, "ana@example.com");
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ reusedExistingWallet: true });
+    const body = await res.json();
+    expect(body).toEqual({ data: { chain: "STARKNET", ready: true }, reusedExistingWallet: true });
+    expect(JSON.stringify(body)).not.toContain("abc");
     expect(deployed).toHaveLength(0);
     expect(billed).toEqual([{ units: 0, credits: 1 }]);
   });
