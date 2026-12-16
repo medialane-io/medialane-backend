@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolveFeeConfig, getTokenBySymbol } from "@medialane/sdk";
 import { buildPopClaimIntent, buildPopBurnIntent, buildPopManageIntent } from "./drops.js";
+import { IntentRefusal } from "./refusal.js";
 
 const COL = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const ME = "0x0fedcba9876543210fedcba9876543210fedcba9876543210fedcba987654321";
@@ -24,6 +25,29 @@ describe("POP intents", () => {
     expect(issued.calldata[0]).toBe(ME);
     expect((await buildPopManageIntent({ owner: ME, collection: COL, action: "set_allowlist_root", root: "0xabc" })).calls)
       .toEqual([{ contractAddress: COL, entrypoint: "set_allowlist_root", calldata: ["0xabc"] }]);
+  });
+
+  test("POP issue to an email issues to that email's wallet", async () => {
+    const asked: string[] = [];
+    const walletOf = async (email: string) => (asked.push(email), ME);
+    const issued = (await buildPopManageIntent({ owner: ME, collection: COL, action: "issue", recipient: " Ana@Example.com " }, undefined, walletOf)).calls[0]!;
+    expect(asked).toEqual(["ana@example.com"]);
+    expect(issued.entrypoint).toBe("issue");
+    expect(issued.calldata[0]).toBe(ME);
+  });
+
+  test("POP issue to an email with no wallet is refused without naming the email", async () => {
+    const error = await buildPopManageIntent({ owner: ME, collection: COL, action: "issue", recipient: "ana@example.com" }, undefined, async () => null).catch((e) => e);
+    expect(error).toBeInstanceOf(IntentRefusal);
+    expect(error.message).toBe("This recipient has no wallet yet. Prepare it with /v1/business/provisioning first.");
+  });
+
+  test("POP issue to a wallet address never looks up an email", async () => {
+    const walletOf = async () => {
+      throw new Error("must not look up an email");
+    };
+    const issued = (await buildPopManageIntent({ owner: ME, collection: COL, action: "issue", recipient: ME }, undefined, walletOf)).calls[0]!;
+    expect(issued.calldata[0]).toBe(ME);
   });
 });
 
