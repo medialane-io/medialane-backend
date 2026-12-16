@@ -1,4 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
+
+mock.module("../../../utils/recipientWallets.js", () => ({
+  resolveRecipientWallets: async (_chain: string, emails: string[]) => emails.map((email) => ({ email, walletAddress: null })),
+}));
 import { Hono } from "hono";
 import { registerBuildRoutes } from "./build.js";
 import type { AppEnv } from "../../../types/hono.js";
@@ -70,6 +74,18 @@ describe("action intent routes", () => {
     const res = await app().request("/pop-manage", post({ owner: ME, collection: ME, action: "issue" }));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "recipient is required" });
+  });
+
+  test("POP issue to an email reaches the builder, which refuses an email without a wallet", async () => {
+    const res = await app().request("/pop-manage", post({ owner: ME, collection: ME, action: "issue", recipient: "ana@example.com" }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "This recipient has no wallet yet. Prepare it with /v1/business/provisioning first." });
+  });
+
+  test("POP issue to something that is neither an address nor an email is a 400", async () => {
+    const res = await app().request("/pop-manage", post({ owner: ME, collection: ME, action: "issue", recipient: "ana" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Invalid body");
   });
 
   test("a drop without a metadata folder is a 400 with the reason", async () => {
