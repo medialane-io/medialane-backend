@@ -91,7 +91,9 @@ describe("asset origin", () => {
   const BROKEN = "0x" + "f".repeat(64);
   const HOLDER = "0x" + "1".repeat(64);
 
-  function buildOrigin() {
+  const counted: Record<string, number> = {};
+  function buildOrigin(opts: { noCreator?: boolean } = {}) {
+    for (const k of Object.keys(counted)) delete counted[k];
     const classes: Record<string, string> = { [pad(NFT)]: SN.ipNftClassHash, [pad(TICKET)]: SN.ipTicketCollectionClassHash };
     const views: Record<string, string[]> = {
       get_token_creator: ["0xabc"],
@@ -101,11 +103,14 @@ describe("asset origin", () => {
     };
     const provider = {
       getClassHashAt: async (address: string) => {
+        counted.class = (counted.class ?? 0) + 1;
         const c = classes[pad(address)];
         if (!c) throw new Error("Contract not found");
         return c;
       },
       callContract: async ({ entrypoint }: { entrypoint: string }) => {
+        counted[entrypoint] = (counted[entrypoint] ?? 0) + 1;
+        if (opts.noCreator && entrypoint === "get_token_creator") throw new Error("fetch failed");
         const r = views[entrypoint];
         if (!r) throw new Error("Contract error");
         return r;
@@ -158,6 +163,22 @@ describe("asset origin", () => {
     expect(res.headers.get("cache-control")).toBe("public, max-age=60");
     const { data } = await res.json();
     expect(data.map((o: { family: string } | null) => o?.family ?? null)).toEqual(["ip-nft", null, "ticket"]);
+  });
+
+  test("a batch with a failed id is cached for a minute only", async () => {
+    const res = await buildOrigin().request(`/v1/assets/origins?ids=${NFT}:7,${BROKEN}:1`);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+  });
+
+  test("an origin missing its creator is cached for a minute only", async () => {
+    const res = await buildOrigin({ noCreator: true }).request(`/v1/assets/${NFT}/7/origin`);
+    expect((await res.json()).data.origin.creator).toBeNull();
+    expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+  });
+
+  test("a batch reads each collection's class and name once", async () => {
+    await buildOrigin().request(`/v1/assets/origins?ids=${NFT}:7,${NFT}:8,${NFT}:9`);
+    expect([counted.class, counted.name, counted.symbol, counted.get_token_creator]).toEqual([1, 1, 1, 3]);
   });
 
   test("a batch of fixed families is cached for a day", async () => {
