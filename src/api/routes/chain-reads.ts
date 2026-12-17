@@ -111,6 +111,7 @@ export function createChainReadRoutes(provider: () => ProviderInterface = () => 
       c.header("Cache-Control", originCache([origin], holder !== null));
       return c.json({ data: { origin, arrival } });
     } catch {
+      c.header("Cache-Control", "no-store");
       return c.json({ data: null });
     }
   });

@@ -92,7 +92,8 @@ describe("asset origin", () => {
   const HOLDER = "0x" + "1".repeat(64);
 
   const counted: Record<string, number> = {};
-  function buildOrigin(opts: { noCreator?: boolean } = {}) {
+  const refused = () => Object.assign(new Error("Contract error"), { baseError: { code: 40, message: "Contract error" } });
+  function buildOrigin(opts: { creator?: "burned" | "unreachable" } = {}) {
     for (const k of Object.keys(counted)) delete counted[k];
     const classes: Record<string, string> = { [pad(NFT)]: SN.ipNftClassHash, [pad(TICKET)]: SN.ipTicketCollectionClassHash };
     const views: Record<string, string[]> = {
@@ -110,9 +111,10 @@ describe("asset origin", () => {
       },
       callContract: async ({ entrypoint }: { entrypoint: string }) => {
         counted[entrypoint] = (counted[entrypoint] ?? 0) + 1;
-        if (opts.noCreator && entrypoint === "get_token_creator") throw new Error("fetch failed");
+        if (entrypoint === "get_token_creator" && opts.creator === "burned") throw refused();
+        if (entrypoint === "get_token_creator" && opts.creator === "unreachable") throw new TypeError("fetch failed");
         const r = views[entrypoint];
-        if (!r) throw new Error("Contract error");
+        if (!r) throw refused();
         return r;
       },
       getEvents: async () => ({ events: [{ keys: [hash.getSelectorFromName("Transfer"), "0x0", HOLDER, "0x7", "0x0"], data: [], block_number: 12 }] }),
@@ -171,9 +173,15 @@ describe("asset origin", () => {
   });
 
   test("an origin missing its creator is cached for a minute only", async () => {
-    const res = await buildOrigin({ noCreator: true }).request(`/v1/assets/${NFT}/7/origin`);
+    const res = await buildOrigin({ creator: "burned" }).request(`/v1/assets/${NFT}/7/origin`);
     expect((await res.json()).data.origin.creator).toBeNull();
     expect(res.headers.get("cache-control")).toBe("public, max-age=60");
+  });
+
+  test("an origin the node could not read is null and not stored", async () => {
+    const res = await buildOrigin({ creator: "unreachable" }).request(`/v1/assets/${NFT}/7/origin`);
+    expect(await res.json()).toEqual({ data: null });
+    expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
   test("a batch reads each collection's class and name once", async () => {
