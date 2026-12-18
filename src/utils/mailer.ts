@@ -47,7 +47,7 @@ export function sendFailure(status: number, body: unknown): { status: number; co
 
 export const relayChannel: EmailChannel = async (email) => {
   if (!env.MAIL_RELAY_SECRET) return false;
-  const res = await fetch(`${env.IO_APP_URL}${RELAY_PATH}`, {
+  const res = await fetch(`${env.MAIL_RELAY_URL || env.IO_APP_URL}${RELAY_PATH}`, {
     method: "POST",
     headers: { "x-relay-secret": env.MAIL_RELAY_SECRET, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(email),

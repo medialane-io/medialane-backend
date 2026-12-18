@@ -62,12 +62,13 @@ test("sendEmail reports false, and does not throw, when the email is not deliver
 
 describe("the relay channel", () => {
   const realFetch = globalThis.fetch;
-  const saved = { secret: env.MAIL_RELAY_SECRET, app: env.IO_APP_URL };
+  const saved = { secret: env.MAIL_RELAY_SECRET, app: env.IO_APP_URL, relay: env.MAIL_RELAY_URL };
   const email: ReadyEmail = { to: "a@b.co", fromName: "Acme", subject: "Hi", html: "<p>Hi</p>", text: "Hi" };
   afterEach(() => {
     globalThis.fetch = realFetch;
     env.MAIL_RELAY_SECRET = saved.secret;
     env.IO_APP_URL = saved.app;
+    env.MAIL_RELAY_URL = saved.relay;
   });
 
   test("posts the finished email to the app with the relay secret", async () => {
@@ -83,6 +84,16 @@ describe("the relay channel", () => {
     expect(seen!.url).toBe("https://www.medialane.io/api/internal/send-email");
     expect((seen!.init.headers as Record<string, string>)["x-relay-secret"]).toBe("s3cret");
     expect(JSON.parse(seen!.init.body as string)).toEqual({ ...email, replyTo: "p@q.co" });
+  });
+
+  test("posts to MAIL_RELAY_URL when it is set", async () => {
+    env.MAIL_RELAY_SECRET = "s3cret";
+    env.IO_APP_URL = "https://www.medialane.io";
+    env.MAIL_RELAY_URL = "https://starknet.medialane.io";
+    let url = "";
+    globalThis.fetch = (async (u: string) => ((url = u), Response.json({ ok: true }))) as unknown as typeof fetch;
+    expect(await relayChannel(email)).toBe(true);
+    expect(url).toBe("https://starknet.medialane.io/api/internal/send-email");
   });
 
   test("is not delivered without the relay secret", async () => {
