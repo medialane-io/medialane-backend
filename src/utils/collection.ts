@@ -84,28 +84,41 @@ export async function upsertCollectionFromFactory(
   });
 }
 
-export async function ensureCollectionFromActivity(
-  db: Db,
-  params: {
-    chain: Chain;
-    contractAddress: string;
-    standard: TokenStandard;
-    blockNumber: bigint;
-  },
-): Promise<void> {
-  const addr = normalizeAddress(params.chain, params.contractAddress);
-  const defaultService =
-    params.standard === "ERC1155" ? "external-erc1155" : "external-erc721";
+interface ActivityCollection {
+  chain: Chain;
+  contractAddress: string;
+  standard: TokenStandard;
+  blockNumber: bigint;
+}
+
+function activityCollectionRow(params: ActivityCollection) {
+  return {
+    chain: params.chain,
+    contractAddress: normalizeAddress(params.chain, params.contractAddress),
+    service: params.standard === "ERC1155" ? "external-erc1155" : "external-erc721",
+    standard: params.standard,
+    startBlock: params.blockNumber,
+    metadataStatus: "PENDING" as const,
+  };
+}
+
+export async function ensureCollectionFromActivity(db: Db, params: ActivityCollection): Promise<void> {
+  const row = activityCollectionRow(params);
   await db.collection.upsert({
-    where: { chain_contractAddress: { chain: params.chain, contractAddress: addr } },
-    create: {
-      chain: params.chain,
-      contractAddress: addr,
-      service: defaultService,
-      standard: params.standard,
-      startBlock: params.blockNumber,
-      metadataStatus: "PENDING",
-    },
+    where: { chain_contractAddress: { chain: row.chain, contractAddress: row.contractAddress } },
+    create: row,
     update: {},
   });
+}
+
+// Adds every collection not yet known in one statement; the first entry for an address wins.
+export async function ensureCollectionsFromActivity(db: Db, collections: ActivityCollection[]): Promise<void> {
+  const rows = new Map<string, ReturnType<typeof activityCollectionRow>>();
+  for (const params of collections) {
+    const row = activityCollectionRow(params);
+    const key = `${row.chain}:${row.contractAddress}`;
+    if (!rows.has(key)) rows.set(key, row);
+  }
+  if (rows.size === 0) return;
+  await db.collection.createMany({ data: [...rows.values()], skipDuplicates: true });
 }

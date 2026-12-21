@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AppEnv } from "../../../types/hono.js";
 import { createLogger } from "../../../utils/logger.js";
 import type { StoredRun } from "../../../launchpad/run-store.js";
-import type { StepState } from "../../../launchpad/services/data-tokenization/progress.js";
+import type { StepState } from "../../../launchpad/services/step-state.js";
 import type { Call } from "../../../launchpad/services/ip-ticketing/chain.js";
 import { buildSponsoredInvoke } from "../paymaster.js";
 import { executeBody, assertOwnsWallet, indexParam, walletBody, type RunContext, type RunReceipt } from "./context.js";

@@ -4,6 +4,7 @@ import { getLatestBlock } from "./poller.js";
 import { fetchDueSources, catchUpCollectionTransfers, CORE_MARKETPLACE_721, CORE_MARKETPLACE_1155, CORE_FACTORY_MIP721, CORE_FACTORY_DATA_TOKENIZATION, CORE_TRANSFERS, type SourceFetch } from "./sources.js";
 import { applyEvents, applyCollectionsCreated, prepareOwnership, type ApplyOutcome } from "./apply.js";
 import { applyOwnershipChanges } from "./handlers/collectionOwner.js";
+import { applySources } from "./applySources.js";
 import { worker } from "../orchestrator/worker.js";
 import prisma from "../db/client.js";
 import { env } from "../config/env.js";
@@ -110,15 +111,12 @@ async function tick(tickId: string): Promise<number> {
     throw err;
   }
 
-  for (const fetch of fetches) {
-    if (!fetch.source.apply) continue;
-    const createdCollections = new Set<string>();
-    await fetch.source.apply(fetch.events, { affectedContracts, createdCollections });
-    await catchUpCollectionTransfers(createdCollections);
-    if (fetch.cursorTo != null) {
-      await saveSourceCursor(CHAIN, fetch.source.id, BigInt(fetch.cursorTo));
-    }
-  }
+  await applySources(fetches, affectedContracts, {
+    catchUp: catchUpCollectionTransfers,
+    saveCursor: (sourceId, lastBlock) => saveSourceCursor(CHAIN, sourceId, lastBlock),
+    onFailure: (sourceId, err) =>
+      tlog.error({ err, source: sourceId, fromBlock, toBlock }, "Source failed, so its range is read again on its next turn"),
+  });
 
   if (fulfilledOrCancelledHashes.length > 0) {
     const orderRows = await prisma.order.findMany({

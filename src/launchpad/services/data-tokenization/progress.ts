@@ -4,9 +4,10 @@ import type { DataTokenizationSpec } from "./definition.js";
 
 export const DOCUMENT_TRAIT = "Document File";
 
-export type Reserved = { status: "PENDING" };
-export type StepState = Reserved | { status: "SUBMITTED" | "SUCCEEDED" | "REVERTED"; txHash: string };
-export type Pinned = string | Reserved;
+import { canSubmit, isInFlight, pinnedValue, type Pinned, type StepState } from "../step-state.js";
+
+export { canSubmit, isInFlight, pinnedValue };
+export type { Pinned, Reserved, StepState } from "../step-state.js";
 
 export interface CollectionProgress {
   baseUri?: string;
@@ -45,18 +46,6 @@ export function readProgress(raw: unknown): DataTokenizationProgress {
     batches: p.batches ?? {},
     collection: p.collection,
   };
-}
-
-export function pinnedValue(value: Pinned | undefined): string | null {
-  return typeof value === "string" ? value : null;
-}
-
-export function isInFlight(state: StepState | undefined): boolean {
-  return state?.status === "PENDING" || state?.status === "SUBMITTED";
-}
-
-export function canSubmit(state: StepState | undefined): boolean {
-  return state === undefined || state.status === "REVERTED";
 }
 
 export function runInFlight(progress: DataTokenizationProgress): boolean {

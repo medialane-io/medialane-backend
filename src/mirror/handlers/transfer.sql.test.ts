@@ -39,17 +39,60 @@ describe.skipIf(!databaseUrl)("transfer handlers against Postgres", () => {
   });
 
   test("transfer handlers record the movement and leave ownership to the ownership writer", async () => {
-    const { handleTransferSingle } = await import("./transfer.js");
-    await handleTransferSingle(single(ZERO_ADDRESS, "0xa", "5", 1), prisma, "STARKNET");
-    await handleTransferSingle(single("0xa", "0xb", "2", 2), prisma, "STARKNET");
+    const { writeTransfers } = await import("./transfer.js");
+    await writeTransfers(prisma, "STARKNET", [single(ZERO_ADDRESS, "0xa", "5", 1)]);
+    await writeTransfers(prisma, "STARKNET", [single("0xa", "0xb", "2", 2)]);
     expect(await transferRows()).toBe(2);
     expect(await balanceRows()).toBe(0);
   });
 
   test("replaying the same transfer records it once", async () => {
-    const { handleTransferSingle } = await import("./transfer.js");
-    await handleTransferSingle(single("0xb", "0xc", "1", 5), prisma, "STARKNET");
-    await handleTransferSingle(single("0xb", "0xc", "1", 5), prisma, "STARKNET");
+    const { writeTransfers } = await import("./transfer.js");
+    await writeTransfers(prisma, "STARKNET", [single("0xb", "0xc", "1", 5)]);
+    await writeTransfers(prisma, "STARKNET", [single("0xb", "0xc", "1", 5)]);
     expect(await prisma.transfer.count({ where: { ...where, txHash: "0x5" } })).toBe(1);
+  });
+
+  test("the same movement twice in one batch is recorded once", async () => {
+    const { writeTransfers } = await import("./transfer.js");
+    await writeTransfers(prisma, "STARKNET", [single("0xc", "0xd", "1", 6), single("0xc", "0xd", "1", 6)]);
+    expect(await prisma.transfer.count({ where: { ...where, txHash: "0x6" } })).toBe(1);
+  });
+
+  test("a movement already stored under another log index is not recorded again", async () => {
+    const { writeTransfers } = await import("./transfer.js");
+    await writeTransfers(prisma, "STARKNET", [single("0xd", "0xe", "1", 7)]);
+    await writeTransfers(prisma, "STARKNET", [{ ...single("0xd", "0xe", "1", 7), logIndex: 70 }]);
+    expect(await prisma.transfer.count({ where: { ...where, txHash: "0x7" } })).toBe(1);
+  });
+
+  test("a batch records every token, its new collection and each movement", async () => {
+    const { writeTransfers } = await import("./transfer.js");
+    const { normalizeAddress } = await import("../../utils/starknet.js");
+    const fresh = normalizeAddress("STARKNET", `0xba2${Date.now().toString(16)}`);
+    const scope = { chain: "STARKNET" as const, contractAddress: fresh };
+    try {
+      await writeTransfers(prisma, "STARKNET", [
+        { type: "Transfer", contractAddress: fresh, from: ZERO_ADDRESS, to: "0xa", tokenId: "1", blockNumber: 9n, txHash: "0x90", logIndex: 0 },
+        { type: "Transfer", contractAddress: fresh, from: ZERO_ADDRESS, to: "0xa", tokenId: "2", blockNumber: 10n, txHash: "0x90", logIndex: 1 },
+        {
+          type: "TransferBatch", contractAddress: contract, operator: "0xa", from: "0xa", to: "0xb",
+          transfers: [{ tokenId: "7", amount: "1" }, { tokenId: "8", amount: "2" }], blockNumber: 9n, txHash: "0x91", logIndex: 3,
+        },
+      ]);
+      const collection = await prisma.collection.findFirst({ where: scope });
+      expect(collection?.service).toBe("external-erc721");
+      expect(collection?.startBlock).toBe(9n);
+      expect(await prisma.token.count({ where: scope })).toBe(2);
+      expect(await prisma.transfer.count({ where: scope })).toBe(2);
+      expect(await prisma.token.count({ where: { ...where, tokenId: { in: ["7", "8"] } } })).toBe(2);
+      expect(
+        (await prisma.transfer.findMany({ where: { ...where, txHash: "0x91" }, orderBy: { logIndex: "asc" } })).map((t) => t.logIndex),
+      ).toEqual([30000, 30001]);
+    } finally {
+      await prisma.transfer.deleteMany({ where: scope });
+      await prisma.token.deleteMany({ where: scope });
+      await prisma.collection.deleteMany({ where: scope });
+    }
   });
 });

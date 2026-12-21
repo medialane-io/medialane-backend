@@ -15,12 +15,11 @@ import { getServiceByMarketplaceAddress } from "../../../utils/collection.js";
 import { handleOrderCreated, handleOrderCreated1155 } from "../../../mirror/handlers/orderCreated.js";
 import { handleOrderFulfilled, parseRawOrderFulfilled1155 } from "../../../mirror/handlers/orderFulfilled.js";
 import { handleOrderCancelled } from "../../../mirror/handlers/orderCancelled.js";
-import { dispatchTransfer } from "../../../mirror/handlers/transfer.js";
+import { writeTransfers } from "../../../mirror/handlers/transfer.js";
 import { writeOwnership } from "../../../mirror/handlers/ownership.js";
 import { chainCallAt } from "../../../chainRead/call.js";
 import { ownershipKeys, readOwnership } from "../../../chainRead/ownership.js";
 import { parseEvents } from "../../../mirror/parser.js";
-import { getTokenByAddress } from "../../../config/constants.js";
 import { runTransferFollowups } from "../../../orchestrator/transferFollowup.js";
 import {
   log,
@@ -206,25 +205,17 @@ export async function hydrateFulfillmentFromTx(txHash: string): Promise<void> {
     }
 
     for (const event of parsedEvents) {
-      if (event.type === "OrderFulfilled") {
-        const is1155 = rawFulfilledEvents.some(
-          (raw) =>
-            getServiceByMarketplaceAddress(raw.from_address)?.standard === "ERC1155" &&
-            normalizeAddress("STARKNET", raw.keys[1]) === normalizeAddress("STARKNET", event.orderHash)
-        );
-        if (!is1155) {
-          await handleOrderFulfilled(event, tx, "STARKNET");
-        }
-        continue;
-      }
-
-      if (
-        (event.type === "Transfer" || event.type === "TransferSingle" || event.type === "TransferBatch") &&
-        !getTokenByAddress(event.contractAddress)
-      ) {
-        await dispatchTransfer(event, tx, "STARKNET");
+      if (event.type !== "OrderFulfilled") continue;
+      const is1155 = rawFulfilledEvents.some(
+        (raw) =>
+          getServiceByMarketplaceAddress(raw.from_address)?.standard === "ERC1155" &&
+          normalizeAddress("STARKNET", raw.keys[1]) === normalizeAddress("STARKNET", event.orderHash)
+      );
+      if (!is1155) {
+        await handleOrderFulfilled(event, tx, "STARKNET");
       }
     }
+    await writeTransfers(tx, "STARKNET", transferEvents);
     await writeOwnership(tx, "STARKNET", ownership);
   }, { timeout: 60000 });
 
@@ -269,9 +260,7 @@ export async function hydrateTransfersFromTx(txHash: string): Promise<void> {
   const ownership = await readOwnership(ownershipKeys(transferEvents), chainCallAt("pre_confirmed"));
 
   await prisma.$transaction(async (tx) => {
-    for (const event of transferEvents) {
-      await dispatchTransfer(event, tx, "STARKNET");
-    }
+    await writeTransfers(tx, "STARKNET", transferEvents);
     await writeOwnership(tx, "STARKNET", ownership);
   }, { timeout: 60000 });
 

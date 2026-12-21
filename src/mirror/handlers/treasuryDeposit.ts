@@ -170,7 +170,9 @@ const productionDeps: DepositDeps = {
           proofNonce: input.nonce,
         },
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
+      });
   },
   existingPayment: async (nonce) => {
     const payment = await prisma.payment.findUnique({

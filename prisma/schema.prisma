@@ -228,6 +228,7 @@ model Collection {
   @@index([owner])
   @@index([chain, isHidden])
   @@index([chain, service])
+  @@index([chain, service, collectionId])
 }
 
 model Coin {

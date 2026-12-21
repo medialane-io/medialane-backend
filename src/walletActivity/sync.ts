@@ -124,18 +124,20 @@ const productionDeps: SyncDeps = {
   pollEvents: pollContractEvents,
   getBlockTimestamp,
   upsertActivities: async (rows) => {
-    for (const row of rows) {
-      await prisma.walletActivity.upsert({
-        where: {
-          chain_txHash_type_accountAddress: {
-            chain: row.chain as Chain, txHash: row.txHash as string,
-            type: row.type as never, accountAddress: row.accountAddress as string,
+    await prisma.$transaction(
+      rows.map((row) =>
+        prisma.walletActivity.upsert({
+          where: {
+            chain_txHash_type_accountAddress: {
+              chain: row.chain as Chain, txHash: row.txHash as string,
+              type: row.type as never, accountAddress: row.accountAddress as string,
+            },
           },
-        },
-        create: row as never,
-        update: row as never,
-      });
-    }
+          create: row as never,
+          update: row as never,
+        }),
+      ),
+    );
   },
   notifyGuardianEvent: async (chain, accountAddress, type) => {
     try {

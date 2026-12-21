@@ -88,7 +88,7 @@ async function hydrateFulfillmentWith(events: ReturnType<typeof fulfilledEvent>[
     handleOrderFulfilled,
     parseRawOrderFulfilled1155: mock(),
   }));
-  mock.module("../../../mirror/handlers/transfer.js", () => ({ dispatchTransfer: mock() }));
+  mock.module("../../../mirror/handlers/transfer.js", () => ({ writeTransfers: mock(() => Promise.resolve()) }));
   mock.module("../../../mirror/handlers/ownership.js", () => ({ writeOwnership: mock(() => Promise.resolve()) }));
   mock.module("../../../chainRead/ownership.js", () => ({
     ownershipKeys: () => [],

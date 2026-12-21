@@ -219,7 +219,9 @@ async function handleProposalClosed(event: RawStarknetEvent): Promise<void> {
   });
 }
 
-async function handleLicenseMinted(event: RawStarknetEvent): Promise<void> {
+type Provenance = Map<string, { offerId?: string; proposalId?: string }>;
+
+async function handleLicenseMinted(event: RawStarknetEvent, provenanceByLicenseId: Provenance): Promise<void> {
   const keys = keyCursor(event);
   const tokenId = keys.u256();
   const recipient = keys.address();
@@ -249,11 +251,46 @@ async function handleLicenseMinted(event: RawStarknetEvent): Promise<void> {
   });
 }
 
-const provenanceByLicenseId = new Map<string, { offerId?: string; proposalId?: string }>();
+const SEL = {
+  offerCreated: num.toHex(OFFER_CREATED_SELECTOR),
+  offerStatusUpdated: num.toHex(OFFER_STATUS_UPDATED_SELECTOR),
+  bidPlaced: num.toHex(BID_PLACED_SELECTOR),
+  bidRetracted: num.toHex(BID_RETRACTED_SELECTOR),
+  sponsorshipAccepted: num.toHex(SPONSORSHIP_ACCEPTED_SELECTOR),
+  proposalCreated: num.toHex(PROPOSAL_CREATED_SELECTOR),
+  proposalClosed: num.toHex(PROPOSAL_CLOSED_SELECTOR),
+  proposalAccepted: num.toHex(PROPOSAL_ACCEPTED_SELECTOR),
+  licenseMinted: num.toHex(LICENSE_MINTED_SELECTOR),
+};
 
+// A license minted in the same range as its acceptance takes its offer or proposal from that acceptance.
+function provenanceOf(events: RawStarknetEvent[]): Provenance {
+  const provenance: Provenance = new Map();
+  for (const event of events) {
+    const selector = selectorOf(event);
+    if (selector !== SEL.sponsorshipAccepted && selector !== SEL.proposalAccepted) continue;
+    const keys = keyCursor(event);
+    const id = keys.u256();
+    const licenseId = keys.u256();
+    provenance.set(licenseId, selector === SEL.sponsorshipAccepted ? { offerId: id } : { proposalId: id });
+  }
+  return provenance;
+}
+
+const HANDLERS: Record<string, (event: RawStarknetEvent, provenance: Provenance) => Promise<void>> = {
+  [SEL.offerCreated]: handleOfferCreated,
+  [SEL.offerStatusUpdated]: handleOfferStatusUpdated,
+  [SEL.bidPlaced]: handleBidPlaced,
+  [SEL.bidRetracted]: handleBidRetracted,
+  [SEL.sponsorshipAccepted]: handleSponsorshipAccepted,
+  [SEL.proposalCreated]: handleProposalCreated,
+  [SEL.proposalClosed]: handleProposalClosed,
+  [SEL.licenseMinted]: handleLicenseMinted,
+};
+
+// Events are applied in order; a failure stops the range so the source reads it again from its cursor.
 export async function applySponsorship(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
   if (events.length === 0) return;
-  provenanceByLicenseId.clear();
 
   const contractAddress = normalizeAddress("STARKNET", STARKNET_IP_SPONSORSHIP_CONTRACT);
 
@@ -266,36 +303,15 @@ export async function applySponsorship(events: RawStarknetEvent[], ctx: SourceCo
   });
   ctx.affectedContracts.add(contractAddress);
 
+  const provenance = provenanceOf(events);
   for (const event of events) {
-    const selector = selectorOf(event);
-    if (selector === num.toHex(SPONSORSHIP_ACCEPTED_SELECTOR)) {
-      const keys = keyCursor(event);
-      const offerId = keys.u256();
-      const licenseId = keys.u256();
-      provenanceByLicenseId.set(licenseId, { offerId });
-    } else if (selector === num.toHex(PROPOSAL_ACCEPTED_SELECTOR)) {
-      const keys = keyCursor(event);
-      const proposalId = keys.u256();
-      const licenseId = keys.u256();
-      provenanceByLicenseId.set(licenseId, { proposalId });
-    }
-  }
-
-  for (const event of events) {
-    const txHash = event.transaction_hash ?? "";
+    const handle = HANDLERS[selectorOf(event)];
+    if (!handle) continue;
     try {
-      const selector = selectorOf(event);
-      if (selector === num.toHex(OFFER_CREATED_SELECTOR)) await handleOfferCreated(event);
-      else if (selector === num.toHex(OFFER_STATUS_UPDATED_SELECTOR)) await handleOfferStatusUpdated(event);
-      else if (selector === num.toHex(BID_PLACED_SELECTOR)) await handleBidPlaced(event);
-      else if (selector === num.toHex(BID_RETRACTED_SELECTOR)) await handleBidRetracted(event);
-      else if (selector === num.toHex(SPONSORSHIP_ACCEPTED_SELECTOR)) await handleSponsorshipAccepted(event);
-      else if (selector === num.toHex(PROPOSAL_CREATED_SELECTOR)) await handleProposalCreated(event);
-      else if (selector === num.toHex(PROPOSAL_CLOSED_SELECTOR)) await handleProposalClosed(event);
-
-      else if (selector === num.toHex(LICENSE_MINTED_SELECTOR)) await handleLicenseMinted(event);
+      await handle(event, provenance);
     } catch (err) {
-      log.error({ err, txHash }, "sponsorship event handler failed");
+      log.error({ err, txHash: event.transaction_hash, selector: selectorOf(event) }, "sponsorship event handler failed");
+      throw err;
     }
   }
 }

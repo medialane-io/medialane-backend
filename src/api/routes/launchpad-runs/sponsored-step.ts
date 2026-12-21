@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../../../types/hono.js";
-import type { StepState } from "../../../launchpad/services/data-tokenization/progress.js";
+import type { StepState } from "../../../launchpad/services/step-state.js";
 import type { Call } from "../../../launchpad/services/ip-ticketing/chain.js";
 import { typedDataMatchesCalls } from "@medialane/sdk/starknet";
 import { executeSponsoredInvoke } from "../paymaster.js";
