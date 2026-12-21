@@ -6,7 +6,7 @@ import { handleOrderFulfilled, parseRawOrderFulfilled1155 } from "./handlers/ord
 import { handleOrderCancelled } from "./handlers/orderCancelled.js";
 import { handleCounterIncremented } from "./handlers/counterIncremented.js";
 import { cleanupGhostListings } from "./handlers/ghostListingCleanup.js";
-import { dispatchTransfer } from "./handlers/transfer.js";
+import { writeTransfers, type TransferEvent } from "./handlers/transfer.js";
 import { writeOwnership } from "./handlers/ownership.js";
 import { ownershipKeys, readOwnership, type OwnershipFact } from "../chainRead/ownership.js";
 import { resolveCollectionCreated } from "./handlers/collectionCreated.js";
@@ -85,6 +85,7 @@ export async function applyEvents(
   const affectedContracts = new Set<string>();
   const orderNftContracts = new Set<string>();
   const fulfilledOrCancelledHashes: string[] = [];
+  const transfers: TransferEvent[] = [];
 
   for (const event of parsed) {
     switch (event.type) {
@@ -108,11 +109,13 @@ export async function applyEvents(
       case "Transfer":
       case "TransferSingle":
       case "TransferBatch":
-        await dispatchTransfer(event, tx, chain);
+        transfers.push(event);
         affectedContracts.add(event.contractAddress);
         break;
     }
   }
+
+  await writeTransfers(tx, chain, transfers);
 
   await applyMarketplace1155(marketplace1155, tx, chain, {
     orderNftContracts,
