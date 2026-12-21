@@ -819,37 +819,6 @@ model UserScore {
   @@index([accountId])
 }
 
-model UserBadge {
-  id        String          @id @default(cuid())
-  address   String
-  accountId String?
-  badgeKey  String
-  awardedAt DateTime        @default(now())
-  txHash    String?
-
-  @@unique([address, badgeKey])
-  @@index([accountId])
-}
-
-model PointEvent {
-  id         String   @id @default(cuid())
-  chain      Chain    @default(STARKNET)
-  address    String
-  accountId  String?
-  actionType String
-  xp         Int
-  multiplier Float    @default(1.0)
-  finalXp    Int
-  txHash     String?
-  metadata   Json?
-  createdAt  DateTime @default(now())
-
-  @@index([address])
-  @@index([accountId])
-  @@index([actionType])
-  @@index([createdAt])
-  @@index([chain, address])
-}
 
 model RemixOffer {
   id     String           @id @default(cuid())

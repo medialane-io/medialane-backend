@@ -42,8 +42,6 @@ async function main() {
     multiAccountWallets,
     scoresLinked,
     scoresTotal,
-    badgesLinked,
-    badgesTotal,
   ] = await Promise.all([
     prisma.account.count(),
     prisma.identity.count({ where: { scheme: IDENTITY_SCHEME.WALLET } }),
@@ -57,8 +55,6 @@ async function main() {
     >`SELECT COUNT(*) AS c FROM (SELECT "chain","address",COUNT(DISTINCT "accountId") d FROM "Identity" WHERE scheme = 'wallet' GROUP BY 1,2 HAVING COUNT(DISTINCT "accountId") > 1) s`,
     prisma.userScore.count({ where: { accountId: { not: null } } }),
     prisma.userScore.count(),
-    prisma.userBadge.count({ where: { accountId: { not: null } } }),
-    prisma.userBadge.count(),
   ]);
 
   const report = {
@@ -74,8 +70,6 @@ async function main() {
     reputation: {
       user_scores_linked: scoresLinked,
       user_scores_total: scoresTotal,
-      user_badges_linked: badgesLinked,
-      user_badges_total: badgesTotal,
     },
   };
   console.log(JSON.stringify(report, null, 2));

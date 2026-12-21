@@ -24,7 +24,7 @@ export async function runComputeGuarded(dryRun = false): Promise<ComputeSummary 
 async function recompute(): Promise<void> {
   const result = await runComputeGuarded(false);
   if ("skipped" in result) log.warn("Rewards compute already in flight — skipped tick");
-  else log.info({ addresses: result.addresses, events: result.events }, "Rewards recomputed");
+  else log.info({ addresses: result.addresses, actions: result.actions }, "Rewards recomputed");
 }
 
 export const rewardsComputeLoop: Loop = {
