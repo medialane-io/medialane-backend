@@ -1,13 +1,19 @@
+import prisma from "../db/client.js";
 import { computeRewards, type ComputeSummary } from "../rewards/compute.js";
 import { createLogger } from "../utils/logger.js";
 import type { Loop } from "./schedule.js";
 
 const log = createLogger("orchestrator:rewards-compute");
 
-export const REWARDS_COMPUTE_INTERVAL_MS = Number(process.env.REWARDS_COMPUTE_INTERVAL_MS ?? 7 * 24 * 60 * 60 * 1000);
-const INTERVAL_MS = REWARDS_COMPUTE_INTERVAL_MS;
-
+// Rewards are recomputed once per calendar month (UTC). The hourly check reads when scores were last
+// written, so restarts and deploys never trigger an extra run.
+const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const BOOT_DELAY_MS = 120_000;
+
+export function isDueThisMonth(lastComputedAt: Date | null, now: Date): boolean {
+  if (!lastComputedAt) return true;
+  return lastComputedAt < new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
 
 let running = false;
 
@@ -21,7 +27,9 @@ export async function runComputeGuarded(dryRun = false): Promise<ComputeSummary 
   }
 }
 
-async function recompute(): Promise<void> {
+async function recomputeIfDue(): Promise<void> {
+  const latest = await prisma.userScore.findFirst({ orderBy: { computedAt: "desc" }, select: { computedAt: true } });
+  if (!isDueThisMonth(latest?.computedAt ?? null, new Date())) return;
   const result = await runComputeGuarded(false);
   if ("skipped" in result) log.warn("Rewards compute already in flight — skipped tick");
   else log.info({ addresses: result.addresses, actions: result.actions }, "Rewards recomputed");
@@ -29,7 +37,7 @@ async function recompute(): Promise<void> {
 
 export const rewardsComputeLoop: Loop = {
   name: "rewards-compute",
-  intervalMs: INTERVAL_MS,
+  intervalMs: CHECK_INTERVAL_MS,
   bootDelayMs: BOOT_DELAY_MS,
-  tick: recompute,
+  tick: recomputeIfDue,
 };

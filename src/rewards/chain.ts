@@ -42,7 +42,7 @@ import {
 
 const log = createLogger("rewards:chain");
 
-// A weekly job: requests go a few at a time to stay light on the RPC.
+// A monthly job: requests go a few at a time to stay light on the RPC.
 const CONCURRENCY = 4;
 
 const events = (address: string, fromBlock: number, toBlock: number, selectors: string[], keys: string[][] = []) =>
