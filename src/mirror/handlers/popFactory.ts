@@ -1,7 +1,6 @@
-import { CallData, createAbiParser, events as starknetEvents, num } from "starknet";
 import { POPFactoryABI } from "@medialane/sdk/starknet";
 import prisma from "../../db/client.js";
-import { normalizeAddress } from "../../utils/starknet.js";
+import { eventDecoder, field } from "../../utils/abi.js";
 import { upsertCollectionFromFactory } from "../../utils/collection.js";
 import { ZERO_ADDRESS } from "../../config/constants.js";
 import { worker } from "../../orchestrator/worker.js";
@@ -10,11 +9,7 @@ import type { RawStarknetEvent } from "../../types/starknet.js";
 
 const log = createLogger("mirror:popFactory");
 
-const abi = POPFactoryABI as never;
-const abiEvents = starknetEvents.getAbiEvents(abi);
-const abiStructs = CallData.getAbiStruct(abi);
-const abiEnums = CallData.getAbiEnum(abi);
-const abiParser = createAbiParser(abi);
+const decode = eventDecoder(POPFactoryABI);
 
 export interface PopCollectionCreated {
   collectionId: string;
@@ -26,51 +21,32 @@ export interface PopCollectionCreated {
   claimEndTime: bigint;
 }
 
-interface Decoded {
-  collection_id: bigint;
-  organizer: bigint;
-  collection_address: bigint;
-  name: string;
-  symbol: string;
-  base_uri: string;
-  claim_end_time: bigint;
-}
-
 export function parsePopCollectionCreated(event: RawStarknetEvent): PopCollectionCreated | null {
-  const parsed = starknetEvents.parseEvents(
-    [{ ...event, keys: event.keys.map((k) => num.toHex(k)) } as never],
-    abiEvents,
-    abiStructs,
-    abiEnums,
-    abiParser,
-  );
-  const entry = parsed[0];
-  if (!entry) return null;
-  const key = Object.keys(entry).find((k) => k.endsWith("::CollectionCreated"));
-  if (!key) return null;
-  const d = entry[key] as unknown as Decoded;
+  const e = decode(event);
+  if (e?.name !== "CollectionCreated") return null;
+  const d = e.fields;
   return {
-    collectionId: BigInt(d.collection_id).toString(),
-    organizer: normalizeAddress("STARKNET", num.toHex(d.organizer)),
-    collectionAddress: normalizeAddress("STARKNET", num.toHex(d.collection_address)),
-    name: d.name,
-    symbol: d.symbol,
-    baseUri: d.base_uri,
-    claimEndTime: BigInt(d.claim_end_time),
+    collectionId: field.number(d.collection_id),
+    organizer: field.address(d.organizer),
+    collectionAddress: field.address(d.collection_address),
+    name: d.name as string,
+    symbol: d.symbol as string,
+    baseUri: d.base_uri as string,
+    claimEndTime: BigInt(d.claim_end_time as bigint),
   };
 }
 
-export async function handlePopCollectionCreated(event: RawStarknetEvent): Promise<void> {
+export async function handlePopCollectionCreated(event: RawStarknetEvent): Promise<string | null> {
   const txHash = event.transaction_hash ?? "";
   try {
     const created = parsePopCollectionCreated(event);
     if (!created) {
       log.warn({ txHash }, "POP CollectionCreated could not be decoded, skipping");
-      return;
+      return null;
     }
     if (created.collectionAddress === ZERO_ADDRESS) {
       log.warn({ txHash }, "POP CollectionCreated has zero collection_address, skipping");
-      return;
+      return null;
     }
 
     await upsertCollectionFromFactory(prisma, {
@@ -91,6 +67,7 @@ export async function handlePopCollectionCreated(event: RawStarknetEvent): Promi
       { collectionId: created.collectionId, collectionAddress: created.collectionAddress, organizer: created.organizer },
       "POP collection indexed",
     );
+    return created.collectionAddress;
   } catch (err) {
     log.error({ err, txHash }, "handlePopCollectionCreated failed");
     throw err;

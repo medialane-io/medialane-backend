@@ -1,27 +1,10 @@
 import prisma from "../../db/client.js";
-import { normalizeAddress } from "../../utils/starknet.js";
+import { NFTCommentsABI } from "@medialane/sdk/starknet";
+import { eventDecoder, field } from "../../utils/abi.js";
 import { createLogger } from "../../utils/logger.js";
 import type { RawStarknetEvent } from "../../types/starknet.js";
-import { u256ToBigInt } from "@medialane/sdk";
 
-function utf8FromByteArray(felts: string[]): string {
-  const dataLen = Number(BigInt(felts[0]));
-  const pendingWord = BigInt(felts[1 + dataLen]);
-  const pendingWordLen = Number(BigInt(felts[2 + dataLen]));
-  const bytes = new Uint8Array(dataLen * 31 + pendingWordLen);
-  let offset = 0;
-  for (let i = 0; i < dataLen; i++) {
-    const value = BigInt(felts[1 + i]);
-    for (let j = 0; j < 31; j++) {
-      bytes[offset++] = Number((value >> BigInt((30 - j) * 8)) & 0xffn);
-    }
-  }
-
-  for (let j = 0; j < pendingWordLen; j++) {
-    bytes[offset++] = Number((pendingWord >> BigInt((pendingWordLen - 1 - j) * 8)) & 0xffn);
-  }
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-}
+const decode = eventDecoder(NFTCommentsABI);
 
 const log = createLogger("mirror:commentAdded");
 
@@ -31,9 +14,14 @@ export async function handleCommentAdded(
   logIndex: number
 ): Promise<void> {
   try {
-    const nftContract = normalizeAddress("STARKNET", event.keys[1]);
-    const tokenId = u256ToBigInt(event.keys[2], event.keys[3]).toString();
-    const author = normalizeAddress("STARKNET", event.keys[4]);
+    const e = decode(event);
+    if (e?.name !== "CommentAdded") {
+      log.warn({ txHash, logIndex }, "CommentAdded could not be decoded — skipping");
+      return;
+    }
+    const nftContract = field.address(e.fields.nft_contract);
+    const tokenId = field.number(e.fields.token_id);
+    const author = field.address(e.fields.author);
 
     const tokenExists = await prisma.token.findUnique({
       where: { chain_contractAddress_tokenId: { chain: "STARKNET", contractAddress: nftContract, tokenId } },
@@ -44,17 +32,8 @@ export async function handleCommentAdded(
       return;
     }
 
-    const dataArr = event.data;
-    const blockTimestamp = BigInt(parseInt(dataArr[dataArr.length - 1], 16));
-    const byteArrayData = dataArr.slice(0, dataArr.length - 1);
-
-    let content: string;
-    try {
-      content = utf8FromByteArray(byteArrayData);
-    } catch {
-      log.warn({ txHash, logIndex }, "Failed to decode ByteArray content — skipping");
-      return;
-    }
+    const blockTimestamp = BigInt(e.fields.timestamp as bigint);
+    const content = e.fields.content as string;
 
     const MAX_COMMENT_BYTES = 4096;
     if (Buffer.byteLength(content, "utf8") > MAX_COMMENT_BYTES) {

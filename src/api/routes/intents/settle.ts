@@ -1,6 +1,6 @@
 import { num } from "starknet";
 import prisma from "../../../db/client.js";
-import { normalizeAddress, normalizeHash } from "../../../utils/starknet.js";
+import { normalizeHash } from "../../../utils/starknet.js";
 import {
   verifyMarketplaceTx,
   fetchTransactionOwnership,
@@ -13,13 +13,14 @@ import {
 } from "../../../utils/txVerifier.js";
 import { getServiceByMarketplaceAddress } from "../../../utils/collection.js";
 import { handleOrderCreated, handleOrderCreated1155 } from "../../../mirror/handlers/orderCreated.js";
-import { handleOrderFulfilled, parseRawOrderFulfilled1155 } from "../../../mirror/handlers/orderFulfilled.js";
+import { handleOrderFulfilled } from "../../../mirror/handlers/orderFulfilled.js";
 import { handleOrderCancelled } from "../../../mirror/handlers/orderCancelled.js";
 import { writeTransfers } from "../../../mirror/handlers/transfer.js";
 import { writeOwnership } from "../../../mirror/handlers/ownership.js";
 import { chainCallAt } from "../../../chainRead/call.js";
 import { ownershipKeys, readOwnership } from "../../../chainRead/ownership.js";
-import { parseEvents } from "../../../mirror/parser.js";
+import { parseEvent, parseEvents } from "../../../mirror/parser.js";
+import type { RawStarknetEvent } from "../../../types/starknet.js";
 import { runTransferFollowups } from "../../../orchestrator/transferFollowup.js";
 import {
   log,
@@ -27,7 +28,6 @@ import {
   ORDER_CREATING_INTENT_TYPES,
   ORDER_CREATED_SELECTOR_HEX,
   ORDER_FULFILLED_SELECTOR_HEX,
-  ORDER_CANCELLED_SELECTOR_HEX,
   isNftTransferEvent,
 } from "./_shared.js";
 
@@ -148,27 +148,14 @@ export async function hydrateCreatedOrdersFromTx(txHash: string): Promise<string
   const hydratedOrderHashes: string[] = [];
   await prisma.$transaction(async (tx) => {
     for (const event of createdEvents) {
-      const orderHash = num.toHex(event.keys[1]);
-      const venue = getServiceByMarketplaceAddress(event.from_address);
-      if (venue?.standard === "ERC1155") {
-        await handleOrderCreated1155(event, tx, "STARKNET");
-        hydratedOrderHashes.push(orderHash);
-        continue;
+      const parsed = parseEvent(event as RawStarknetEvent, 0);
+      if (parsed?.type !== "OrderCreated") continue;
+      if (getServiceByMarketplaceAddress(event.from_address)?.standard === "ERC1155") {
+        await handleOrderCreated1155(parsed, tx, "STARKNET");
+      } else {
+        await handleOrderCreated(parsed, tx, "STARKNET");
       }
-
-      await handleOrderCreated(
-        {
-          type: "OrderCreated",
-          orderHash,
-          offerer: normalizeAddress("STARKNET", event.keys[2]),
-          blockNumber: BigInt(event.block_number),
-          txHash: event.transaction_hash,
-          logIndex: 0,
-        },
-        tx,
-        "STARKNET"
-      );
-      hydratedOrderHashes.push(orderHash);
+      hydratedOrderHashes.push(parsed.orderHash);
     }
   }, { timeout: 60000 });
 
@@ -183,37 +170,11 @@ export async function hydrateFulfillmentFromTx(txHash: string): Promise<void> {
   );
   const parsedEvents = parseEvents(rawEvents);
   const transferEvents = parsedEvents.filter(isNftTransferEvent);
-  const rawFulfilledEvents = rawEvents.filter(
-    (event) => num.toHex(event.keys[0] ?? "0x0") === ORDER_FULFILLED_SELECTOR_HEX
-  );
   const ownership = await readOwnership(ownershipKeys(transferEvents), chainCallAt("pre_confirmed"));
 
   await prisma.$transaction(async (tx) => {
-    for (const event of rawFulfilledEvents) {
-      const venue = getServiceByMarketplaceAddress(event.from_address);
-      if (venue?.standard === "ERC1155") {
-        const parsed = parsedEvents.find(
-          (parsedEvent) =>
-            parsedEvent.type === "OrderFulfilled" &&
-            parsedEvent.txHash === normalizeHash(event.transaction_hash) &&
-            parsedEvent.orderHash === num.toHex(event.keys[1])
-        );
-        const logIndex = parsed?.type === "OrderFulfilled" ? parsed.logIndex : 0;
-        const parsedFulfilled = parseRawOrderFulfilled1155(event, logIndex);
-        await handleOrderFulfilled(parsedFulfilled, tx, "STARKNET");
-      }
-    }
-
     for (const event of parsedEvents) {
-      if (event.type !== "OrderFulfilled") continue;
-      const is1155 = rawFulfilledEvents.some(
-        (raw) =>
-          getServiceByMarketplaceAddress(raw.from_address)?.standard === "ERC1155" &&
-          normalizeAddress("STARKNET", raw.keys[1]) === normalizeAddress("STARKNET", event.orderHash)
-      );
-      if (!is1155) {
-        await handleOrderFulfilled(event, tx, "STARKNET");
-      }
+      if (event.type === "OrderFulfilled") await handleOrderFulfilled(event, tx, "STARKNET");
     }
     await writeTransfers(tx, "STARKNET", transferEvents);
     await writeOwnership(tx, "STARKNET", ownership);
@@ -226,27 +187,14 @@ export async function hydrateFulfillmentFromTx(txHash: string): Promise<void> {
 
 export async function hydrateCancellationFromTx(txHash: string, expectedOrderHash: string): Promise<boolean> {
   const events = await fetchMarketplaceReceiptEvents(txHash);
-  const cancelledEvents = events.filter((event) => num.toHex(event.keys[0] ?? "0x0") === ORDER_CANCELLED_SELECTOR_HEX);
-
   const normalizedExpected = normalizeHash(expectedOrderHash);
-  const matched = cancelledEvents.find(
-    (event) => normalizeHash(num.toHex(event.keys[1] ?? "0x0")) === normalizedExpected
-  );
-  if (!matched) return false;
+  const matched = events
+    .map((event) => parseEvent(event as RawStarknetEvent, 0))
+    .find((parsed) => parsed?.type === "OrderCancelled" && normalizeHash(parsed.orderHash) === normalizedExpected);
+  if (matched?.type !== "OrderCancelled") return false;
 
   await prisma.$transaction(async (tx) => {
-    await handleOrderCancelled(
-      {
-        type: "OrderCancelled",
-        orderHash: num.toHex(matched.keys[1]),
-        offerer: normalizeAddress("STARKNET", matched.keys[2]),
-        blockNumber: BigInt(matched.block_number),
-        txHash: matched.transaction_hash,
-        logIndex: 0,
-      },
-      tx,
-      "STARKNET"
-    );
+    await handleOrderCancelled(matched, tx, "STARKNET");
   });
 
   log.info({ txHash, orderHash: expectedOrderHash }, "Hydrated order cancellation from confirmed tx");

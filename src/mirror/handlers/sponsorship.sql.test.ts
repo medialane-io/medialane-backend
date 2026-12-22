@@ -25,7 +25,7 @@ describe.skipIf(!databaseUrl)("sponsorship events against Postgres", () => {
     ({ from_address: contractAddress, keys: [hex(BigInt(selector)), ...keys], data, block_number: 1, transaction_hash: "0x5" }) as unknown as RawStarknetEvent;
 
   const accepted = (selector: string, id: bigint, licenseId: string) =>
-    event(selector, [hex(id), "0x0", hex(BigInt(licenseId)), "0x0", "0xabc"]);
+    event(selector, [hex(id), "0x0", hex(BigInt(licenseId)), "0x0", "0xabc"], ["0xa11", "0x64", "0x0", "0x0"]);
   const minted = (licenseId: string) =>
     event(LICENSE_MINTED_SELECTOR, [hex(BigInt(licenseId)), "0x0", "0xb0b", "0xa11"], ["0xc0", "0x7", "0x0", "0x0", "0x1", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0"]);
 

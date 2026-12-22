@@ -37,3 +37,4 @@ jobs:
         run: |
           RUN_STORE_TEST_DATABASE_URL="$DATABASE_URL" bun test src/launchpad/run-store.sql.test.ts
           FUNDING_STORE_TEST_DATABASE_URL="$DATABASE_URL" bun test src/funding/store.sql.test.ts
+          SQL_TEST_DATABASE_URL="$DATABASE_URL" bun test --isolate src/mirror/rebuild.sql.test.ts src/mirror/handlers/*.sql.test.ts
