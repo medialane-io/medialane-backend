@@ -1,18 +1,13 @@
-import { num } from "starknet";
 import { Prisma } from "@prisma/client";
+import { DropCollectionABI } from "@medialane/sdk/starknet";
 import prisma from "../../db/client.js";
 import { callRpc, normalizeAddress } from "../../utils/starknet.js";
-import {
-  DROP_ALLOWLIST_ROOT_SET_SELECTOR,
-  DROP_CLAIMED_SELECTOR,
-  DROP_COLLECTION_SELECTORS,
-  DROP_ISSUED_SELECTOR,
-} from "../../config/constants.js";
+import { callResultParser, eventDecoder, field } from "../../utils/abi.js";
+import { DROP_COLLECTION_SELECTORS } from "../../config/constants.js";
 import { pollContractEvents } from "../poller.js";
 import { getBlockTimestamp } from "../../utils/blockTimestamp.js";
 import { createLogger } from "../../utils/logger.js";
 import type { RawStarknetEvent } from "../../types/starknet.js";
-import { u256ToBigInt } from "@medialane/sdk";
 
 const log = createLogger("mirror:dropCollection");
 
@@ -21,28 +16,25 @@ export type DropCollectionEvent =
   | { type: "root"; collectionAddress: string; root: string };
 
 const hex = (v: string | bigint) => "0x" + BigInt(v).toString(16);
-const u256 = (low: string | undefined, high: string | undefined) => u256ToBigInt(low ?? "0x0", high ?? "0x0").toString();
-const CLAIMED = hex(DROP_CLAIMED_SELECTOR);
-const ISSUED = hex(DROP_ISSUED_SELECTOR);
-const ROOT_SET = hex(DROP_ALLOWLIST_ROOT_SET_SELECTOR);
+const decode = eventDecoder(DropCollectionABI);
+const dropCall = callResultParser(DropCollectionABI);
 
 export function parseDropCollectionEvent(event: RawStarknetEvent): DropCollectionEvent | null {
-  const selector = event.keys[0] ? hex(event.keys[0]) : "";
+  const e = decode(event);
   const collectionAddress = normalizeAddress("STARKNET", event.from_address);
-  const d = event.data ?? [];
-  if (selector === CLAIMED || selector === ISSUED) {
-    if (!event.keys[1]) return null;
+  if (e?.name === "Claimed" || e?.name === "Issued") {
+    const claimed = e.name === "Claimed";
     return {
       type: "mint",
-      kind: selector === CLAIMED ? "CLAIM" : "ISSUE",
+      kind: claimed ? "CLAIM" : "ISSUE",
       collectionAddress,
-      wallet: normalizeAddress("STARKNET", event.keys[1]),
-      quantity: u256(d[0], d[1]),
-      firstTokenId: u256(d[2], d[3]),
-      totalPaid: selector === CLAIMED ? u256(d[4], d[5]) : "0",
+      wallet: field.address(claimed ? e.fields.claimer : e.fields.recipient),
+      quantity: field.number(e.fields.quantity),
+      firstTokenId: field.number(e.fields.first_token_id),
+      totalPaid: claimed ? field.number(e.fields.total_paid) : "0",
     };
   }
-  if (selector === ROOT_SET) return { type: "root", collectionAddress, root: num.toHex(d[0] ?? "0x0") };
+  if (e?.name === "AllowlistRootSet") return { type: "root", collectionAddress, root: field.hex(e.fields.root) };
   return null;
 }
 
@@ -104,17 +96,18 @@ export async function applyDropEvents(
   for (const collectionAddress of touched) await recountDrop(collectionAddress);
 }
 
+// The minted count is the contract's own; revenue and collectors are counted from the drop's mint events.
 async function recountDrop(collectionAddress: string): Promise<void> {
   const where = { chain: "STARKNET" as const, collectionAddress };
-  const [all, claims, wallets] = await Promise.all([
-    prisma.dropMint.aggregate({ where, _sum: { quantity: true } }),
+  const [minted, claims, wallets] = await Promise.all([
+    callRpc((p) => p.callContract({ contractAddress: collectionAddress, entrypoint: "total_minted", calldata: [] })),
     prisma.dropMint.aggregate({ where: { ...where, kind: "CLAIM" }, _sum: { totalPaid: true } }),
     prisma.$queryRaw<{ n: bigint }[]>`SELECT count(DISTINCT "wallet") AS n FROM "DropMint" WHERE "chain" = 'STARKNET' AND "collectionAddress" = ${collectionAddress}`,
   ]);
   await prisma.drop.updateMany({
     where,
     data: {
-      minted: all._sum.quantity ?? 0,
+      minted: field.number(dropCall("total_minted", minted)),
       revenue: claims._sum.totalPaid ?? 0,
       collectors: Number(wallets[0]?.n ?? 0n),
     },

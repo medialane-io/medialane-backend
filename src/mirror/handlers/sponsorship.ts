@@ -1,19 +1,10 @@
-import { num } from "starknet";
+import type { CairoOption } from "starknet";
+import { IPSponsorshipABI } from "@medialane/sdk/starknet";
 import prisma from "../../db/client.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { upsertCollectionFromFactory } from "../../utils/collection.js";
-import {
-  STARKNET_IP_SPONSORSHIP_CONTRACT,
-  OFFER_CREATED_SELECTOR,
-  OFFER_STATUS_UPDATED_SELECTOR,
-  BID_PLACED_SELECTOR,
-  BID_RETRACTED_SELECTOR,
-  SPONSORSHIP_ACCEPTED_SELECTOR,
-  PROPOSAL_CREATED_SELECTOR,
-  PROPOSAL_CLOSED_SELECTOR,
-  PROPOSAL_ACCEPTED_SELECTOR,
-  LICENSE_MINTED_SELECTOR,
-} from "../../config/constants.js";
+import { eventDecoder, field, type DecodedEvent } from "../../utils/abi.js";
+import { STARKNET_IP_SPONSORSHIP_CONTRACT } from "../../config/constants.js";
 import { createLogger } from "../../utils/logger.js";
 import type { RawStarknetEvent } from "../../types/starknet.js";
 import type { SourceContext } from "../sources.js";
@@ -22,115 +13,53 @@ const log = createLogger("mirror:sponsorship");
 
 const IP_SPONSORSHIP_START_BLOCK = 11896456n;
 
-export class FeltCursor {
-  private i = 0;
-  constructor(private readonly felts: string[]) {}
+const decode = eventDecoder(IPSponsorshipABI);
 
-  private next(): bigint {
-    return BigInt(this.felts[this.i++] ?? "0x0");
-  }
+type Fields = Record<string, unknown>;
 
-  u64(): number {
-    return Number(this.next());
-  }
+const unixToDate = (seconds: unknown): Date => new Date(Number(seconds as bigint) * 1000);
+const optionalAddress = (value: unknown): string | null => {
+  const option = value as CairoOption<bigint>;
+  return option.isSome() ? field.address(option.unwrap()) : null;
+};
+const contractOf = (event: RawStarknetEvent) => normalizeAddress("STARKNET", event.from_address);
 
-  u256(): string {
-    const low = this.next();
-    const high = this.next();
-    return ((high << 128n) | low).toString();
-  }
-
-  address(): string {
-    return normalizeAddress("STARKNET", num.toHex(this.next()));
-  }
-
-  bool(): boolean {
-    return this.next() !== 0n;
-  }
-
-  optionAddress(): string | null {
-    const variant = this.next();
-    return variant === 0n ? this.address() : null;
-  }
-
-  byteArray(): string {
-    const dataLen = Number(this.next());
-    const words: bigint[] = [];
-    for (let i = 0; i < dataLen; i++) words.push(this.next());
-    const pendingWord = this.next();
-    const pendingWordLen = Number(this.next());
-
-    const bytes = new Uint8Array(dataLen * 31 + pendingWordLen);
-    let byteOffset = 0;
-    for (const word of words) {
-      for (let j = 0; j < 31; j++) {
-        bytes[byteOffset++] = Number((word >> BigInt((30 - j) * 8)) & 0xffn);
-      }
-    }
-    for (let j = 0; j < pendingWordLen; j++) {
-      bytes[byteOffset++] = Number((pendingWord >> BigInt((pendingWordLen - 1 - j) * 8)) & 0xffn);
-    }
-    return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-  }
-}
-
-const unixToDate = (seconds: number): Date => new Date(seconds * 1000);
-const keyCursor = (event: RawStarknetEvent) => new FeltCursor(event.keys.slice(1).map((k) => num.toHex(k)));
-const dataCursor = (event: RawStarknetEvent) => new FeltCursor((event.data ?? []).map((d) => num.toHex(d)));
-const selectorOf = (event: RawStarknetEvent): string => num.toHex(event.keys[0] ?? "0x0");
-
-async function handleOfferCreated(event: RawStarknetEvent): Promise<void> {
-  const keys = keyCursor(event);
-  const offerId = keys.u256();
-  const author = keys.address();
-  const nftContract = keys.address();
-
-  const data = dataCursor(event);
-  const tokenId = data.u256();
-  const minAmount = data.u256();
-  const duration = data.u64();
-  const paymentToken = data.address();
-  const licenseTermsUri = data.byteArray();
-  const transferable = data.bool();
-  const royaltyBps = Number(data.u256());
-  const specificSponsor = data.optionAddress();
-  const createdAt = data.u64();
-
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
-
+async function handleOfferCreated(f: Fields, event: RawStarknetEvent): Promise<void> {
+  const contractAddress = contractOf(event);
+  const offerId = field.number(f.offer_id);
   await prisma.sponsorshipOffer.upsert({
     where: { chain_contractAddress_offerId: { chain: "STARKNET", contractAddress, offerId } },
     create: {
-      chain: "STARKNET", contractAddress, offerId, author, nftContract, tokenId, minAmount, duration,
-      paymentToken, licenseTermsUri, transferable, royaltyBps, specificSponsor, open: true,
-      createdAtChain: unixToDate(createdAt),
+      chain: "STARKNET", contractAddress, offerId,
+      author: field.address(f.author),
+      nftContract: field.address(f.nft_contract),
+      tokenId: field.number(f.token_id),
+      minAmount: field.number(f.min_amount),
+      duration: Number(f.duration as bigint),
+      paymentToken: field.address(f.payment_token),
+      licenseTermsUri: f.license_terms_uri as string,
+      transferable: f.transferable as boolean,
+      royaltyBps: Number(f.royalty_bps as bigint),
+      specificSponsor: optionalAddress(f.specific_sponsor),
+      open: true,
+      createdAtChain: unixToDate(f.created_at),
     },
     update: {},
   });
 }
 
-async function handleOfferStatusUpdated(event: RawStarknetEvent): Promise<void> {
-  const keys = keyCursor(event);
-  const offerId = keys.u256();
-  const data = dataCursor(event);
-  const open = data.bool();
-
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
+async function handleOfferStatusUpdated(f: Fields, event: RawStarknetEvent): Promise<void> {
   await prisma.sponsorshipOffer.updateMany({
-    where: { chain: "STARKNET", contractAddress, offerId },
-    data: { open },
+    where: { chain: "STARKNET", contractAddress: contractOf(event), offerId: field.number(f.offer_id) },
+    data: { open: f.open as boolean },
   });
 }
 
-async function handleBidPlaced(event: RawStarknetEvent): Promise<void> {
-  const keys = keyCursor(event);
-  const offerId = keys.u256();
-  const sponsor = keys.address();
-  const data = dataCursor(event);
-  const amount = data.u256();
-  const bidAt = data.u64();
-
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
+async function handleBidPlaced(f: Fields, event: RawStarknetEvent): Promise<void> {
+  const contractAddress = contractOf(event);
+  const offerId = field.number(f.offer_id);
+  const sponsor = field.address(f.sponsor);
+  const amount = field.number(f.amount);
 
   const offer = await prisma.sponsorshipOffer.findUnique({
     where: { chain_contractAddress_offerId: { chain: "STARKNET", contractAddress, offerId } },
@@ -143,150 +72,109 @@ async function handleBidPlaced(event: RawStarknetEvent): Promise<void> {
 
   await prisma.sponsorshipBid.upsert({
     where: { chain_contractAddress_offerId_sponsor: { chain: "STARKNET", contractAddress, offerId, sponsor } },
-    create: { chain: "STARKNET", contractAddress, offerId, sponsor, amount, placedAtChain: unixToDate(bidAt) },
-    update: { amount, placedAtChain: unixToDate(bidAt) },
+    create: { chain: "STARKNET", contractAddress, offerId, sponsor, amount, placedAtChain: unixToDate(f.bid_at) },
+    update: { amount, placedAtChain: unixToDate(f.bid_at) },
   });
 }
 
-async function handleBidRetracted(event: RawStarknetEvent): Promise<void> {
-  const keys = keyCursor(event);
-  const offerId = keys.u256();
-  const sponsor = keys.address();
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
-
+async function handleBidRetracted(f: Fields, event: RawStarknetEvent): Promise<void> {
   await prisma.sponsorshipBid.deleteMany({
-    where: { chain: "STARKNET", contractAddress, offerId, sponsor },
+    where: { chain: "STARKNET", contractAddress: contractOf(event), offerId: field.number(f.offer_id), sponsor: field.address(f.sponsor) },
   });
 }
 
-async function handleSponsorshipAccepted(event: RawStarknetEvent): Promise<void> {
-  const keys = keyCursor(event);
-  const offerId = keys.u256();
-  keys.u256();
-  const sponsor = keys.address();
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
-
+async function handleSponsorshipAccepted(f: Fields, event: RawStarknetEvent): Promise<void> {
+  const contractAddress = contractOf(event);
+  const offerId = field.number(f.offer_id);
   await prisma.sponsorshipOffer.updateMany({
     where: { chain: "STARKNET", contractAddress, offerId },
     data: { open: false },
   });
   await prisma.sponsorshipBid.deleteMany({
-    where: { chain: "STARKNET", contractAddress, offerId, sponsor },
+    where: { chain: "STARKNET", contractAddress, offerId, sponsor: field.address(f.sponsor) },
   });
 }
 
-async function handleProposalCreated(event: RawStarknetEvent): Promise<void> {
-  const keys = keyCursor(event);
-  const proposalId = keys.u256();
-  const proposer = keys.address();
-  const nftContract = keys.address();
-
-  const data = dataCursor(event);
-  const tokenId = data.u256();
-  const amount = data.u256();
-  const duration = data.u64();
-  const validUntil = data.u64();
-  const paymentToken = data.address();
-  const licenseTermsUri = data.byteArray();
-  const transferable = data.bool();
-  const royaltyBps = Number(data.u256());
-  const createdAt = data.u64();
-
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
-
+async function handleProposalCreated(f: Fields, event: RawStarknetEvent): Promise<void> {
+  const contractAddress = contractOf(event);
+  const proposalId = field.number(f.proposal_id);
+  const validUntil = Number(f.valid_until as bigint);
   await prisma.sponsorshipProposal.upsert({
     where: { chain_contractAddress_proposalId: { chain: "STARKNET", contractAddress, proposalId } },
     create: {
-      chain: "STARKNET", contractAddress, proposalId, proposer, nftContract, tokenId, amount, duration,
-      validUntil: validUntil > 0 ? unixToDate(validUntil) : null, paymentToken, licenseTermsUri,
-      transferable, royaltyBps, open: true, createdAtChain: unixToDate(createdAt),
+      chain: "STARKNET", contractAddress, proposalId,
+      proposer: field.address(f.proposer),
+      nftContract: field.address(f.nft_contract),
+      tokenId: field.number(f.token_id),
+      amount: field.number(f.amount),
+      duration: Number(f.duration as bigint),
+      validUntil: validUntil > 0 ? unixToDate(validUntil) : null,
+      paymentToken: field.address(f.payment_token),
+      licenseTermsUri: f.license_terms_uri as string,
+      transferable: f.transferable as boolean,
+      royaltyBps: Number(f.royalty_bps as bigint),
+      open: true,
+      createdAtChain: unixToDate(f.created_at),
     },
     update: {},
   });
 }
 
-async function handleProposalClosed(event: RawStarknetEvent): Promise<void> {
-  const keys = keyCursor(event);
-  const proposalId = keys.u256();
-  const data = dataCursor(event);
-  const accepted = data.bool();
-  const closedAt = data.u64();
-
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
+async function handleProposalClosed(f: Fields, event: RawStarknetEvent): Promise<void> {
   await prisma.sponsorshipProposal.updateMany({
-    where: { chain: "STARKNET", contractAddress, proposalId },
-    data: { open: false, accepted, closedAtChain: unixToDate(closedAt) },
+    where: { chain: "STARKNET", contractAddress: contractOf(event), proposalId: field.number(f.proposal_id) },
+    data: { open: false, accepted: f.accepted as boolean, closedAtChain: unixToDate(f.closed_at) },
   });
 }
 
 type Provenance = Map<string, { offerId?: string; proposalId?: string }>;
 
-async function handleLicenseMinted(event: RawStarknetEvent, provenanceByLicenseId: Provenance): Promise<void> {
-  const keys = keyCursor(event);
-  const tokenId = keys.u256();
-  const recipient = keys.address();
-  const author = keys.address();
-
-  const data = dataCursor(event);
-  const assetContract = data.address();
-  const assetTokenId = data.u256();
-  const expiresAt = data.u64();
-  const transferable = data.bool();
-  const royaltyBps = Number(data.u256());
-  const licenseTermsUri = data.byteArray();
-  const mintedAt = data.u64();
-
-  const contractAddress = normalizeAddress("STARKNET", event.from_address);
+async function handleLicenseMinted(f: Fields, event: RawStarknetEvent, provenanceByLicenseId: Provenance): Promise<void> {
+  const contractAddress = contractOf(event);
+  const tokenId = field.number(f.token_id);
   const provenance = provenanceByLicenseId.get(tokenId) ?? {};
-
   await prisma.sponsorshipLicense.upsert({
     where: { chain_contractAddress_tokenId: { chain: "STARKNET", contractAddress, tokenId } },
     create: {
-      chain: "STARKNET", contractAddress, tokenId, author, recipient, assetContract, assetTokenId,
-      expiresAt: unixToDate(expiresAt), transferable, royaltyBps, licenseTermsUri,
-      offerId: provenance.offerId ?? null, proposalId: provenance.proposalId ?? null,
-      mintedAtChain: unixToDate(mintedAt),
+      chain: "STARKNET", contractAddress, tokenId,
+      author: field.address(f.author),
+      recipient: field.address(f.recipient),
+      assetContract: field.address(f.asset_contract),
+      assetTokenId: field.number(f.asset_token_id),
+      expiresAt: unixToDate(f.expires_at),
+      transferable: f.transferable as boolean,
+      royaltyBps: Number(f.royalty_bps as bigint),
+      licenseTermsUri: f.license_terms_uri as string,
+      offerId: provenance.offerId ?? null,
+      proposalId: provenance.proposalId ?? null,
+      mintedAtChain: unixToDate(f.minted_at),
     },
     update: {},
   });
 }
 
-const SEL = {
-  offerCreated: num.toHex(OFFER_CREATED_SELECTOR),
-  offerStatusUpdated: num.toHex(OFFER_STATUS_UPDATED_SELECTOR),
-  bidPlaced: num.toHex(BID_PLACED_SELECTOR),
-  bidRetracted: num.toHex(BID_RETRACTED_SELECTOR),
-  sponsorshipAccepted: num.toHex(SPONSORSHIP_ACCEPTED_SELECTOR),
-  proposalCreated: num.toHex(PROPOSAL_CREATED_SELECTOR),
-  proposalClosed: num.toHex(PROPOSAL_CLOSED_SELECTOR),
-  proposalAccepted: num.toHex(PROPOSAL_ACCEPTED_SELECTOR),
-  licenseMinted: num.toHex(LICENSE_MINTED_SELECTOR),
+type Handler = (fields: Fields, event: RawStarknetEvent, provenance: Provenance) => Promise<void>;
+
+const HANDLERS: Record<string, Handler> = {
+  OfferCreated: handleOfferCreated,
+  OfferStatusUpdated: handleOfferStatusUpdated,
+  BidPlaced: handleBidPlaced,
+  BidRetracted: handleBidRetracted,
+  SponsorshipAccepted: handleSponsorshipAccepted,
+  ProposalCreated: handleProposalCreated,
+  ProposalClosed: handleProposalClosed,
+  LicenseMinted: handleLicenseMinted,
 };
 
 // A license minted in the same range as its acceptance takes its offer or proposal from that acceptance.
-function provenanceOf(events: RawStarknetEvent[]): Provenance {
+function provenanceOf(decoded: Array<DecodedEvent | null>): Provenance {
   const provenance: Provenance = new Map();
-  for (const event of events) {
-    const selector = selectorOf(event);
-    if (selector !== SEL.sponsorshipAccepted && selector !== SEL.proposalAccepted) continue;
-    const keys = keyCursor(event);
-    const id = keys.u256();
-    const licenseId = keys.u256();
-    provenance.set(licenseId, selector === SEL.sponsorshipAccepted ? { offerId: id } : { proposalId: id });
+  for (const e of decoded) {
+    if (e?.name === "SponsorshipAccepted") provenance.set(field.number(e.fields.license_id), { offerId: field.number(e.fields.offer_id) });
+    if (e?.name === "ProposalAccepted") provenance.set(field.number(e.fields.license_id), { proposalId: field.number(e.fields.proposal_id) });
   }
   return provenance;
 }
-
-const HANDLERS: Record<string, (event: RawStarknetEvent, provenance: Provenance) => Promise<void>> = {
-  [SEL.offerCreated]: handleOfferCreated,
-  [SEL.offerStatusUpdated]: handleOfferStatusUpdated,
-  [SEL.bidPlaced]: handleBidPlaced,
-  [SEL.bidRetracted]: handleBidRetracted,
-  [SEL.sponsorshipAccepted]: handleSponsorshipAccepted,
-  [SEL.proposalCreated]: handleProposalCreated,
-  [SEL.proposalClosed]: handleProposalClosed,
-  [SEL.licenseMinted]: handleLicenseMinted,
-};
 
 // Events are applied in order; a failure stops the range so the source reads it again from its cursor.
 export async function applySponsorship(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
@@ -303,14 +191,16 @@ export async function applySponsorship(events: RawStarknetEvent[], ctx: SourceCo
   });
   ctx.affectedContracts.add(contractAddress);
 
-  const provenance = provenanceOf(events);
-  for (const event of events) {
-    const handle = HANDLERS[selectorOf(event)];
+  const decoded = events.map(decode);
+  const provenance = provenanceOf(decoded);
+  for (const [i, event] of events.entries()) {
+    const e = decoded[i];
+    const handle = e && HANDLERS[e.name];
     if (!handle) continue;
     try {
-      await handle(event, provenance);
+      await handle(e.fields, event, provenance);
     } catch (err) {
-      log.error({ err, txHash: event.transaction_hash, selector: selectorOf(event) }, "sponsorship event handler failed");
+      log.error({ err, txHash: event.transaction_hash, event: e.name }, "sponsorship event handler failed");
       throw err;
     }
   }

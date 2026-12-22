@@ -1,13 +1,15 @@
-import { num, shortString } from "starknet";
+import { shortString } from "starknet";
 import prisma from "../../db/client.js";
-import { normalizeAddress } from "../../utils/starknet.js";
+import { CreatorCoinFactoryABI } from "@medialane/sdk/starknet";
+import { eventDecoder, field } from "../../utils/abi.js";
 import { upsertCoin } from "../../utils/coin.js";
 import { ZERO_ADDRESS } from "../../config/constants.js";
 import { createLogger } from "../../utils/logger.js";
 import type { RawStarknetEvent } from "../../types/starknet.js";
-import { u256ToBigInt } from "@medialane/sdk";
 
 const log = createLogger("mirror:creatorCoinFactory");
+
+const decode = eventDecoder(CreatorCoinFactoryABI);
 
 function decodeShortStr(felt: string): string | null {
   try {
@@ -18,25 +20,24 @@ function decodeShortStr(felt: string): string | null {
   }
 }
 
-export async function handleCreatorCoinCreated(event: RawStarknetEvent): Promise<void> {
+export async function handleCreatorCoinCreated(event: RawStarknetEvent): Promise<string | null> {
   const txHash = event.transaction_hash ?? "";
   try {
-    const data = event.data;
-    if (!data || data.length < 6) {
-      log.warn({ txHash, len: data?.length }, "CreatorCoinCreated: unexpected data length, skipping");
-      return;
+    const e = decode(event);
+    if (e?.name !== "CreatorCoinCreated") {
+      log.warn({ txHash }, "CreatorCoinCreated could not be decoded, skipping");
+      return null;
     }
 
-    const owner = normalizeAddress("STARKNET", data[0]);
-    const name = decodeShortStr(data[1]);
-    const symbol = decodeShortStr(data[2]);
-
-    const totalSupply = u256ToBigInt(data[3], data[4]).toString();
-    const coinAddress = normalizeAddress("STARKNET", data[5]);
+    const owner = field.address(e.fields.owner);
+    const name = decodeShortStr(field.hex(e.fields.name));
+    const symbol = decodeShortStr(field.hex(e.fields.symbol));
+    const totalSupply = field.number(e.fields.initial_supply);
+    const coinAddress = field.address(e.fields.creator_coin_address);
 
     if (coinAddress === ZERO_ADDRESS) {
       log.warn({ txHash }, "CreatorCoinCreated has zero coin address, skipping");
-      return;
+      return null;
     }
 
     const startBlock = BigInt(event.block_number ?? 0);
@@ -54,6 +55,7 @@ export async function handleCreatorCoinCreated(event: RawStarknetEvent): Promise
     });
 
     log.info({ coinAddress, owner, name, symbol }, "Creator Coin indexed");
+    return coinAddress;
   } catch (err) {
     log.error({ err, txHash }, "handleCreatorCoinCreated failed");
     throw err;

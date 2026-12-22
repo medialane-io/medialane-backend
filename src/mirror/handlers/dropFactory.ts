@@ -1,7 +1,6 @@
-import { CallData, createAbiParser, events as starknetEvents, num } from "starknet";
 import { DropFactoryABI } from "@medialane/sdk/starknet";
 import prisma from "../../db/client.js";
-import { normalizeAddress } from "../../utils/starknet.js";
+import { eventDecoder, field } from "../../utils/abi.js";
 import { upsertCollectionFromFactory } from "../../utils/collection.js";
 import { ZERO_ADDRESS } from "../../config/constants.js";
 import { worker } from "../../orchestrator/worker.js";
@@ -10,11 +9,7 @@ import type { RawStarknetEvent } from "../../types/starknet.js";
 
 const log = createLogger("mirror:dropFactory");
 
-const abi = DropFactoryABI as never;
-const abiEvents = starknetEvents.getAbiEvents(abi);
-const abiStructs = CallData.getAbiStruct(abi);
-const abiEnums = CallData.getAbiEnum(abi);
-const abiParser = createAbiParser(abi);
+const decode = eventDecoder(DropFactoryABI);
 
 export interface DropCreated {
   dropId: string;
@@ -32,46 +27,25 @@ export interface DropCreated {
   allowlistRoot: string;
 }
 
-interface Decoded {
-  drop_id: bigint;
-  organizer: bigint;
-  collection_address: bigint;
-  name: string;
-  symbol: string;
-  base_uri: string;
-  max_supply: bigint;
-  terms: { start_time: bigint; end_time: bigint; price: bigint; payment_token: bigint; max_per_wallet: bigint };
-  allowlist_root: bigint;
-}
-
-const address = (v: bigint) => normalizeAddress("STARKNET", num.toHex(v));
-
 export function parseDropCreated(event: RawStarknetEvent): DropCreated | null {
-  const parsed = starknetEvents.parseEvents(
-    [{ ...event, keys: event.keys.map((k) => num.toHex(k)) } as never],
-    abiEvents,
-    abiStructs,
-    abiEnums,
-    abiParser,
-  );
-  const entry = parsed[0];
-  const key = entry && Object.keys(entry).find((k) => k.endsWith("::DropCreated"));
-  if (!entry || !key) return null;
-  const d = entry[key] as unknown as Decoded;
+  const e = decode(event);
+  if (e?.name !== "DropCreated") return null;
+  const d = e.fields;
+  const terms = d.terms as Record<string, unknown>;
   return {
-    dropId: BigInt(d.drop_id).toString(),
-    organizer: address(d.organizer),
-    collectionAddress: address(d.collection_address),
-    name: d.name,
-    symbol: d.symbol,
-    baseUri: d.base_uri,
-    maxSupply: BigInt(d.max_supply).toString(),
-    startTime: BigInt(d.terms.start_time).toString(),
-    endTime: BigInt(d.terms.end_time).toString(),
-    price: BigInt(d.terms.price).toString(),
-    paymentToken: address(d.terms.payment_token),
-    maxPerWallet: BigInt(d.terms.max_per_wallet).toString(),
-    allowlistRoot: num.toHex(d.allowlist_root),
+    dropId: field.number(d.drop_id),
+    organizer: field.address(d.organizer),
+    collectionAddress: field.address(d.collection_address),
+    name: d.name as string,
+    symbol: d.symbol as string,
+    baseUri: d.base_uri as string,
+    maxSupply: field.number(d.max_supply),
+    startTime: field.number(terms.start_time),
+    endTime: field.number(terms.end_time),
+    price: field.number(terms.price),
+    paymentToken: field.address(terms.payment_token),
+    maxPerWallet: field.number(terms.max_per_wallet),
+    allowlistRoot: field.hex(d.allowlist_root),
   };
 }
 
