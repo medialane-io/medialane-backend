@@ -3,7 +3,7 @@ import { validated } from "../http/validate.js";
 import prisma from "../../db/client.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { createLogger } from "../../utils/logger.js";
-import { ACTIONS, BADGES, LEVELS } from "../../rewards/config.js";
+import { ACTIONS, LEVELS } from "../../rewards/config.js";
 import { pageQuery } from "@medialane/sdk/contract";
 
 const log = createLogger("routes:rewards");
@@ -14,24 +14,11 @@ const levels = [...LEVELS]
   .sort((a, b) => a.level - b.level)
   .map((l) => ({ level: l.level, name: l.name, xpRequired: l.xpRequired, badgeColor: l.badgeColor, description: l.description ?? null }));
 
-const badgeView = (b: (typeof BADGES)[number]) => ({
-  key: b.key,
-  name: b.name,
-  description: b.description,
-  icon: b.icon,
-  color: b.color,
-  category: b.category,
-});
-const badgeByKey = new Map(BADGES.map((b) => [b.key, badgeView(b)]));
-
 rewards.get("/config", (c) => {
-  const actions = ACTIONS.filter((a) => a.enabled)
+  const actions = [...ACTIONS]
     .sort((a, b) => a.type.localeCompare(b.type))
     .map((a) => ({ type: a.type, label: a.label, xp: a.xp, dailyCap: a.dailyCap }));
-  const badges = BADGES.filter((b) => b.enabled)
-    .sort((a, b) => a.category.localeCompare(b.category) || a.key.localeCompare(b.key))
-    .map(badgeView);
-  return c.json({ data: { levels, actions, badges } });
+  return c.json({ data: { levels, actions } });
 });
 
 rewards.get("/batch", async (c) => {
@@ -60,10 +47,7 @@ rewards.get("/batch", async (c) => {
 rewards.get("/:address", async (c) => {
   const address = normalizeAddress("STARKNET", c.req.param("address"));
 
-  const [score, badges] = await Promise.all([
-    prisma.userScore.findUnique({ where: { address } }),
-    prisma.userBadge.findMany({ where: { address }, orderBy: { awardedAt: "asc" }, select: { badgeKey: true } }),
-  ]);
+  const score = await prisma.userScore.findUnique({ where: { address } });
 
   if (!score) {
 
@@ -78,7 +62,6 @@ rewards.get("/:address", async (c) => {
         nextLevel: levels[1] ?? null,
         progressPct: 0,
         breakdown: {},
-        badges: [],
         computedAt: null,
       },
     });
@@ -106,7 +89,6 @@ rewards.get("/:address", async (c) => {
         : null,
       progressPct,
       breakdown: score.breakdown,
-      badges: badges.flatMap((b) => badgeByKey.get(b.badgeKey) ?? []),
       computedAt: score.computedAt,
     },
   });
@@ -145,34 +127,6 @@ rewards.get("/", validated("query", pageQuery({ defaultLimit: 50 })), async (c) 
       currentLevel: s.currentLevel,
       currentLevelName: levelMap.get(s.currentLevel)?.name ?? "Starter",
       badgeColor: levelMap.get(s.currentLevel)?.badgeColor ?? "#64748b",
-    })),
-    meta: { page, limit, total },
-  });
-});
-
-rewards.get("/:address/events", validated("query", pageQuery()), async (c) => {
-  const address = normalizeAddress("STARKNET", c.req.param("address"));
-  const { page, limit, skip } = c.req.valid("query");
-
-  const [total, events] = await Promise.all([
-    prisma.pointEvent.count({ where: { address } }),
-    prisma.pointEvent.findMany({
-      where: { address },
-      orderBy: { createdAt: "desc" },
-      skip,
-      take: limit,
-    }),
-  ]);
-
-  return c.json({
-    data: events.map((e) => ({
-      id: e.id,
-      actionType: e.actionType,
-      xp: e.xp,
-      multiplier: e.multiplier,
-      finalXp: e.finalXp,
-      txHash: e.txHash,
-      createdAt: e.createdAt,
     })),
     meta: { page, limit, total },
   });
