@@ -1,4 +1,4 @@
-import { Contract, num, type Abi } from "starknet";
+import { Contract, type Abi } from "starknet";
 import { type Chain, type Prisma } from "@prisma/client";
 import { IPMarketplaceABI } from "@medialane/sdk/starknet";
 import {
@@ -10,7 +10,6 @@ import { callRpc, decodeShortstring, normalizeAddress } from "../../utils/starkn
 import { ensureCollectionFromActivity } from "../../utils/collection.js";
 import { formatAmount } from "../../utils/bigint.js";
 import type { ParsedOrderCreated, OnChainOrderDetails } from "../../types/marketplace.js";
-import type { RawStarknetEvent } from "../../types/starknet.js";
 import { createLogger } from "../../utils/logger.js";
 import { withRetry } from "../../utils/retry.js";
 import { assertOrderPopulated } from "./orderGuards.js";
@@ -229,11 +228,11 @@ function parseOrderDetails721(raw: any): OnChainOrderDetails {
 }
 
 export async function handleOrderCreated1155(
-  event: RawStarknetEvent,
+  event: ParsedOrderCreated,
   tx: Prisma.TransactionClient,
   chain: Chain,
 ): Promise<string | null> {
-  const orderHash = num.toHex(event.keys[1]);
+  const { orderHash, blockNumber, txHash } = event;
 
   let details: OnChainOrderDetails;
   try {
@@ -245,11 +244,6 @@ export async function handleOrderCreated1155(
     );
     return null;
   }
-
-  const blockNumber = typeof event.block_number === "number"
-    ? BigInt(event.block_number)
-    : BigInt(event.block_number ?? 0);
-  const txHash = event.transaction_hash ?? "";
 
   return applyOrderCreated(tx, chain, {
     orderHash,

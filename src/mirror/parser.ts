@@ -1,4 +1,5 @@
 import { num } from "starknet";
+import { IPMarketplaceABI, Medialane1155ABI } from "@medialane/sdk/starknet";
 import {
   ORDER_CREATED_SELECTOR,
   ORDER_FULFILLED_SELECTOR,
@@ -9,6 +10,7 @@ import {
   TRANSFER_BATCH_SELECTOR,
   COLLECTION_CREATED_SELECTOR,
   STARKNET_COLLECTION_FACTORIES,
+  STARKNET_MARKETPLACE_1155_CONTRACT,
 } from "../config/constants.js";
 import type {
   ParsedEvent,
@@ -25,6 +27,7 @@ import type { RawStarknetEvent } from "../types/starknet.js";
 import { normalizeAddress, normalizeHash } from "../utils/starknet.js";
 import { u256ToBigInt } from "../utils/bigint.js";
 import { createLogger } from "../utils/logger.js";
+import { eventDecoder, field } from "../utils/abi.js";
 import { decodeCollectionCreatedEvent } from "./handlers/collectionCreated.js";
 
 const log = createLogger("parser");
@@ -37,6 +40,12 @@ const SEL_TRANSFER_SINGLE      = num.toHex(TRANSFER_SINGLE_SELECTOR);
 const SEL_TRANSFER_BATCH       = num.toHex(TRANSFER_BATCH_SELECTOR);
 const SEL_COLLECTION_CREATED   = num.toHex(COLLECTION_CREATED_SELECTOR);
 const SEL_COUNTER_INCREMENTED  = num.toHex(COUNTER_INCREMENTED_SELECTOR);
+
+// Order events, decoded by the ABI of the marketplace that emitted them.
+const marketplace721 = eventDecoder(IPMarketplaceABI);
+const marketplace1155 = eventDecoder(Medialane1155ABI);
+const MARKETPLACE_1155 = normalizeAddress("STARKNET", STARKNET_MARKETPLACE_1155_CONTRACT);
+const MARKETPLACE_SELECTORS = new Set([SEL_ORDER_CREATED, SEL_ORDER_FULFILLED, SEL_ORDER_CANCELLED, SEL_COUNTER_INCREMENTED]);
 
 const COLLECTION_FACTORIES = new Set(STARKNET_COLLECTION_FACTORIES.map((a) => normalizeAddress("STARKNET", a)));
 
@@ -52,46 +61,38 @@ export function parseEvent(
   const contractAddress = normalizeAddress("STARKNET", from_address);
 
   try {
-    if (selector === SEL_ORDER_CREATED) {
+    const order = !MARKETPLACE_SELECTORS.has(selector) ? null : contractAddress === MARKETPLACE_1155 ? marketplace1155(event) : marketplace721(event);
+    if (order?.name === "OrderCreated" || order?.name === "OrderCancelled") {
       return {
-        type: "OrderCreated",
-        orderHash: keys[1],
-        offerer: normalizeAddress("STARKNET", keys[2]),
+        type: order.name,
+        orderHash: field.hex(order.fields.order_hash),
+        offerer: field.address(order.fields.offerer),
         blockNumber,
         txHash,
         logIndex,
-      } satisfies ParsedOrderCreated;
+      } satisfies ParsedOrderCreated | ParsedOrderCancelled;
     }
 
-    if (selector === SEL_ORDER_FULFILLED) {
+    if (order?.name === "OrderFulfilled") {
       return {
         type: "OrderFulfilled",
-        orderHash: keys[1],
-        offerer: normalizeAddress("STARKNET", keys[2]),
-        fulfiller: normalizeAddress("STARKNET", keys[3]),
+        orderHash: field.hex(order.fields.order_hash),
+        offerer: field.address(order.fields.offerer),
+        fulfiller: field.address(order.fields.fulfiller),
         blockNumber,
         txHash,
         logIndex,
+        ...(order.fields.quantity === undefined
+          ? {}
+          : { quantity: field.number(order.fields.quantity), remainingAmount: field.number(order.fields.remaining_amount) }),
       } satisfies ParsedOrderFulfilled;
     }
 
-    if (selector === SEL_ORDER_CANCELLED) {
-      return {
-        type: "OrderCancelled",
-        orderHash: keys[1],
-        offerer: normalizeAddress("STARKNET", keys[2]),
-        blockNumber,
-        txHash,
-        logIndex,
-      } satisfies ParsedOrderCancelled;
-    }
-
-    if (selector === SEL_COUNTER_INCREMENTED) {
-
+    if (order?.name === "CounterIncremented") {
       return {
         type: "CounterIncremented",
-        offerer: normalizeAddress("STARKNET", keys[1]),
-        newCounter: BigInt(event.data[0]).toString(),
+        offerer: field.address(order.fields.offerer),
+        newCounter: field.number(order.fields.new_counter),
         blockNumber,
         txHash,
         logIndex,

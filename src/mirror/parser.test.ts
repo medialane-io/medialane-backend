@@ -58,7 +58,7 @@ describe("parseEvent — OrderCreated", () => {
 describe("parseEvent — OrderFulfilled", () => {
   test("decodes with offerer + fulfiller keys", () => {
     const parsed = parseEvent(
-      rawEvent({ keys: [num.toHex(ORDER_FULFILLED_SELECTOR), ORDER_HASH, OFFERER, FULFILLER] }),
+      rawEvent({ keys: [num.toHex(ORDER_FULFILLED_SELECTOR), ORDER_HASH, OFFERER, FULFILLER], data: ["0x64", "0x0", "0x0", "0x0", "0x0"] }),
       1,
     );
     expect(parsed?.type).toBe("OrderFulfilled");
@@ -120,7 +120,7 @@ describe("parseEvent — ERC-1155 TransferSingle", () => {
 
 describe("parseEvent — CollectionCreated", () => {
   const created = (from_address: string) =>
-    rawEvent({ from_address, keys: [COLLECTION_CREATED_SELECTOR, "0x1", "0x0"], data: [OFFERER] });
+    rawEvent({ from_address, keys: [COLLECTION_CREATED_SELECTOR, "0x1", "0x0"], data: [OFFERER, "0x0", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0"] });
 
   test("is a collection event when a Medialane collection factory emits it", () => {
     for (const factory of [STARKNET_COLLECTION_721_CONTRACT, STARKNET_DATA_TOKENIZATION_721_CONTRACT]) {

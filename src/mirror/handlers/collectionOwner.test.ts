@@ -17,7 +17,10 @@ mock.module("../../utils/collectionOwner.js", () => ({ currentCollectionOwner })
 const event = (from: string, keys: string[]): RawStarknetEvent =>
   ({ from_address: from, keys, data: [], block_number: 1, transaction_hash: "0x1" }) as unknown as RawStarknetEvent;
 
-const registryEvent = event(STARKNET_COLLECTION_721_CONTRACT, [num.toHex(COLLECTION_OWNERSHIP_TRANSFERRED_SELECTOR), "0x7", "0x0"]);
+const registryEvent = {
+  ...event(STARKNET_COLLECTION_721_CONTRACT, [num.toHex(COLLECTION_OWNERSHIP_TRANSFERRED_SELECTOR), "0x7", "0x0"]),
+  data: ["0xa11ce", "0xb0b", "0x64"],
+};
 const ownableEvent = event(CONTRACT, [num.toHex(OWNERSHIP_TRANSFERRED_SELECTOR), "0x1", "0x2"]);
 
 async function run(events: RawStarknetEvent[]) {

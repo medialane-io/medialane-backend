@@ -134,62 +134,31 @@ async function applyComments(events: RawStarknetEvent[]): Promise<void> {
   }
 }
 
-async function applyPopFactory(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
-  for (const event of events) {
-    await handlePopCollectionCreated(event);
-    if (!event.data?.[0]) continue;
-    const collection = normalizeAddress("STARKNET", event.data[0]);
-    ctx.affectedContracts.add(collection);
-    ctx.createdCollections.add(collection);
-  }
+// A factory source: each event creates one contract, which the handler returns once it is stored.
+function factorySource(
+  handle: (event: RawStarknetEvent) => Promise<string | null>,
+  opts: { collection: boolean; afterCreate?: (collection: string, event: RawStarknetEvent) => Promise<void> } = { collection: true },
+) {
+  return async (events: RawStarknetEvent[], ctx: SourceContext): Promise<void> => {
+    for (const event of events) {
+      const created = await handle(event);
+      if (!created) continue;
+      ctx.affectedContracts.add(created);
+      if (opts.collection) ctx.createdCollections.add(created);
+      await opts.afterCreate?.(created, event);
+    }
+  };
 }
 
-async function applyDropFactory(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
-  for (const event of events) {
-    const collection = await handleDropCreated(event);
-    if (!collection) continue;
-    ctx.affectedContracts.add(collection);
-    ctx.createdCollections.add(collection);
-    await catchUpDropEvents(collection, event.block_number);
-  }
-}
-
-async function applyIp1155Factory(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
-  for (const event of events) {
-    await handleIP1155CollectionDeployed(event);
-    if (!event.keys?.[1]) continue;
-    const collection = normalizeAddress("STARKNET", event.keys[1]);
-    ctx.affectedContracts.add(collection);
-    ctx.createdCollections.add(collection);
-  }
-}
-
-async function applyIpTicketsFactory(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
-  for (const event of events) {
-    await handleIPTicketsCollectionDeployed(event);
-    if (!event.keys?.[1]) continue;
-    const collection = normalizeAddress("STARKNET", event.keys[1]);
-    ctx.affectedContracts.add(collection);
-    ctx.createdCollections.add(collection);
-  }
-}
-
-async function applyIpClubFactory(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
-  for (const event of events) {
-    await handleIPClubDeployed(event);
-    if (!event.keys?.[1]) continue;
-    const collection = normalizeAddress("STARKNET", event.keys[1]);
-    ctx.affectedContracts.add(collection);
-    ctx.createdCollections.add(collection);
-  }
-}
-
-async function applyCreatorCoinFactory(events: RawStarknetEvent[], ctx: SourceContext): Promise<void> {
-  for (const event of events) {
-    await handleCreatorCoinCreated(event);
-    if (event.data?.[5]) ctx.affectedContracts.add(normalizeAddress("STARKNET", event.data[5]));
-  }
-}
+const applyPopFactory = factorySource(handlePopCollectionCreated);
+const applyDropFactory = factorySource(handleDropCreated, {
+  collection: true,
+  afterCreate: (collection, event) => catchUpDropEvents(collection, event.block_number),
+});
+const applyIp1155Factory = factorySource(handleIP1155CollectionDeployed);
+const applyIpTicketsFactory = factorySource(handleIPTicketsCollectionDeployed);
+const applyIpClubFactory = factorySource(handleIPClubDeployed);
+const applyCreatorCoinFactory = factorySource(handleCreatorCoinCreated, { collection: false });
 
 const TREASURY_DEPOSITS_START_BLOCK = 14677219;
 

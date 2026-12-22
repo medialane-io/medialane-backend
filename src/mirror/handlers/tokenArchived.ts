@@ -1,10 +1,9 @@
 import prisma from "../../db/client.js";
 import { readArchived } from "../../chainRead/archived.js";
-import { TOKEN_ARCHIVED_BATCH_SELECTOR } from "../../config/constants.js";
-import { sameFelt } from "@medialane/sdk/starknet";
+import { IPCollectionABI } from "@medialane/sdk/starknet";
 import { serviceForFactory } from "../../utils/factoryService.js";
 import { normalizeAddress } from "../../utils/starknet.js";
-import { u256ToBigInt } from "../../utils/bigint.js";
+import { eventDecoder, field } from "../../utils/abi.js";
 import type { RawStarknetEvent } from "../../types/starknet.js";
 
 interface ArchivedPair {
@@ -12,28 +11,18 @@ interface ArchivedPair {
   tokenId: string;
 }
 
-function span(data: string[], from: number): { values: string[]; next: number } {
-  const length = Number(BigInt(data[from] ?? "0x0"));
-  const values: string[] = [];
-  for (let i = 0; i < length; i++) {
-    values.push(u256ToBigInt(data[from + 1 + 2 * i]!, data[from + 2 + 2 * i]!).toString());
-  }
-  return { values, next: from + 1 + 2 * length };
-}
+const decode = eventDecoder(IPCollectionABI);
 
 function pairsOf(event: RawStarknetEvent): ArchivedPair[] {
-  if (sameFelt(event.keys[0], TOKEN_ARCHIVED_BATCH_SELECTOR)) {
-    const collections = span(event.data, 0);
-    const tokens = span(event.data, collections.next);
-    return collections.values.map((collectionId, i) => ({ collectionId, tokenId: tokens.values[i]! }));
+  const e = decode(event);
+  if (e?.name === "TokenArchived") {
+    return [{ collectionId: field.number(e.fields.collection_id), tokenId: field.number(e.fields.token_id) }];
   }
-  if (event.keys.length < 5) return [];
-  return [
-    {
-      collectionId: u256ToBigInt(event.keys[1]!, event.keys[2]!).toString(),
-      tokenId: u256ToBigInt(event.keys[3]!, event.keys[4]!).toString(),
-    },
-  ];
+  if (e?.name === "TokenArchivedBatch") {
+    const tokens = e.fields.token_ids as bigint[];
+    return (e.fields.collection_ids as bigint[]).map((id, i) => ({ collectionId: field.number(id), tokenId: field.number(tokens[i]) }));
+  }
+  return [];
 }
 
 export async function applyTokensArchived(events: RawStarknetEvent[]): Promise<void> {

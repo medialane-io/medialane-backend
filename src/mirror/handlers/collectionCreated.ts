@@ -1,8 +1,11 @@
 import { num, type BlockIdentifier } from "starknet";
+import { IPCollectionABI } from "@medialane/sdk/starknet";
 import type { ParsedCollectionCreated } from "../../types/marketplace.js";
-import { callRpc, normalizeAddress } from "../../utils/starknet.js";
+import { callRpc } from "../../utils/starknet.js";
 import { createLogger } from "../../utils/logger.js";
-import { encodeU256, u256ToBigInt } from "@medialane/sdk";
+import { encodeU256 } from "@medialane/sdk";
+import { callResultParser, eventDecoder, field } from "../../utils/abi.js";
+import type { RawStarknetEvent } from "../../types/starknet.js";
 
 const log = createLogger("handler:collectionCreated");
 
@@ -20,42 +23,15 @@ export interface DecodedCollectionCreated {
   owner: string;
 }
 
+const decode = eventDecoder(IPCollectionABI);
+const parseCall = callResultParser(IPCollectionABI);
+
 export function decodeCollectionCreatedEvent(
   event: { keys?: string[]; data?: string[] }
 ): DecodedCollectionCreated | null {
-  const { keys, data } = event;
-  if (!keys || keys.length < 3 || !data || data.length < 1) return null;
-  return {
-    collectionId: u256ToBigInt(keys[1], keys[2]).toString(),
-    owner: normalizeAddress("STARKNET", data[0]),
-  };
-}
-
-function decodeByteArray(felts: string[], offset: number): { value: string; nextOffset: number } {
-  if (offset >= felts.length) return { value: "", nextOffset: offset };
-  const dataLen = Number(BigInt(felts[offset]));
-  if (felts.length < offset + 1 + dataLen + 2) return { value: "", nextOffset: felts.length };
-
-  const pendingWord = BigInt(felts[offset + 1 + dataLen] ?? "0x0");
-  const pendingWordLen = Number(BigInt(felts[offset + 1 + dataLen + 1] ?? "0"));
-  const bytes = new Uint8Array(dataLen * 31 + pendingWordLen);
-  let byteOffset = 0;
-
-  for (let i = 0; i < dataLen; i++) {
-    const value = BigInt(felts[offset + 1 + i]);
-    for (let j = 0; j < 31; j++) {
-      bytes[byteOffset++] = Number((value >> BigInt((30 - j) * 8)) & 0xffn);
-    }
-  }
-
-  for (let j = 0; j < pendingWordLen; j++) {
-    bytes[byteOffset++] = Number((pendingWord >> BigInt((pendingWordLen - 1 - j) * 8)) & 0xffn);
-  }
-
-  return {
-    value: new TextDecoder("utf-8", { fatal: false }).decode(bytes),
-    nextOffset: offset + 1 + dataLen + 2,
-  };
+  const e = decode({ keys: event.keys ?? [], data: event.data ?? [] } as RawStarknetEvent);
+  if (e?.name !== "CollectionCreated") return null;
+  return { collectionId: field.number(e.fields.collection_id), owner: field.address(e.fields.owner) };
 }
 
 export async function resolveCollectionCreated(
@@ -77,24 +53,17 @@ export async function resolveCollectionCreated(
       return null;
     }
 
-    const { value: name, nextOffset: afterName } = decodeByteArray(raw, 0);
-    const { value: symbol, nextOffset: afterSymbol } = decodeByteArray(raw, afterName);
-    const { value: baseUri, nextOffset: afterBaseUri } = decodeByteArray(raw, afterSymbol);
-    const ownerRaw = raw[afterBaseUri];
-    const ipNftRaw = raw[afterBaseUri + 1];
-    if (!ipNftRaw) {
-      log.warn({ collectionId }, "get_collection returned no ip_nft");
-      return null;
-    }
-
-    const contractAddress = normalizeAddress("STARKNET", ipNftRaw);
-
-    if (contractAddress === "0x" + "0".repeat(64)) {
+    const collection = parseCall("get_collection", raw) as Record<string, unknown>;
+    const name = collection.name as string;
+    const symbol = collection.symbol as string;
+    const baseUri = collection.base_uri as string;
+    const contractAddress = field.nonZeroAddress(collection.ip_nft);
+    if (!contractAddress) {
       log.warn({ collectionId }, "ip_nft is zero address, skipping");
       return null;
     }
 
-    const resolvedOwner = ownerRaw ? normalizeAddress("STARKNET", ownerRaw) : owner;
+    const resolvedOwner = field.nonZeroAddress(collection.owner) ?? owner;
 
     log.info({ collectionId, contractAddress, owner: resolvedOwner, name }, "CollectionCreated resolved");
 

@@ -1,8 +1,8 @@
-import { num, type BlockIdentifier } from "starknet";
+import type { BlockIdentifier } from "starknet";
 import type { Prisma } from "@prisma/client";
-import { parseEvents } from "./parser.js";
+import { parseEvent, parseEvents } from "./parser.js";
 import { handleOrderCreated, handleOrderCreated1155 } from "./handlers/orderCreated.js";
-import { handleOrderFulfilled, parseRawOrderFulfilled1155 } from "./handlers/orderFulfilled.js";
+import { handleOrderFulfilled } from "./handlers/orderFulfilled.js";
 import { handleOrderCancelled } from "./handlers/orderCancelled.js";
 import { handleCounterIncremented } from "./handlers/counterIncremented.js";
 import { cleanupGhostListings } from "./handlers/ghostListingCleanup.js";
@@ -16,13 +16,7 @@ import { worker } from "../orchestrator/worker.js";
 import prisma from "../db/client.js";
 import { createLogger } from "../utils/logger.js";
 import { normalizeAddress } from "../utils/starknet.js";
-import {
-  ORDER_CREATED_SELECTOR,
-  ORDER_FULFILLED_SELECTOR,
-  ORDER_CANCELLED_SELECTOR,
-  COUNTER_INCREMENTED_SELECTOR,
-  STARKNET_MARKETPLACE_1155_CONTRACT,
-} from "../config/constants.js";
+import { STARKNET_MARKETPLACE_1155_CONTRACT } from "../config/constants.js";
 import type { RawStarknetEvent } from "../types/starknet.js";
 import type { ParsedTransfer, ParsedTransferSingle } from "../types/marketplace.js";
 
@@ -133,57 +127,25 @@ async function applyMarketplace1155(
   chain: Chain,
   out: { orderNftContracts: Set<string>; fulfilledOrCancelledHashes: string[] },
 ): Promise<void> {
-  const SEL_CREATED = num.toHex(ORDER_CREATED_SELECTOR);
-  const SEL_FULFILLED = num.toHex(ORDER_FULFILLED_SELECTOR);
-  const SEL_CANCELLED = num.toHex(ORDER_CANCELLED_SELECTOR);
-  const SEL_COUNTER = num.toHex(COUNTER_INCREMENTED_SELECTOR);
-
   const txCounters = new Map<string, number>();
   for (const rawEvent of events) {
-    const selector = num.toHex(rawEvent.keys[0]);
     const evTxHash = rawEvent.transaction_hash ?? "";
     const logIndex = txCounters.get(evTxHash) ?? 0;
     txCounters.set(evTxHash, logIndex + 1);
 
-    if (selector === SEL_CREATED) {
-      const nftContract = await handleOrderCreated1155(rawEvent, tx, chain);
+    const event = parseEvent(rawEvent, logIndex);
+    if (event?.type === "OrderCreated") {
+      const nftContract = await handleOrderCreated1155(event, tx, chain);
       if (nftContract) out.orderNftContracts.add(nftContract);
-      continue;
-    }
-
-    if (selector === SEL_FULFILLED || selector === SEL_CANCELLED) {
-      const orderHash = num.toHex(rawEvent.keys[1]);
-      const offerer = normalizeAddress("STARKNET", rawEvent.keys[2]);
-      const blockNumber = BigInt(rawEvent.block_number);
-
-      if (selector === SEL_FULFILLED) {
-        const parsedFill = parseRawOrderFulfilled1155(rawEvent, logIndex);
-        const { isFinalFill } = await handleOrderFulfilled(parsedFill, tx, chain);
-        if (isFinalFill) await cleanupGhostListings(orderHash, tx, chain);
-      } else {
-        await handleOrderCancelled(
-          { type: "OrderCancelled", orderHash, offerer, blockNumber, txHash: evTxHash, logIndex },
-          tx,
-          chain,
-        );
-      }
-      out.fulfilledOrCancelledHashes.push(orderHash);
-      continue;
-    }
-
-    if (selector === SEL_COUNTER) {
-      await handleCounterIncremented(
-        {
-          type: "CounterIncremented",
-          offerer: normalizeAddress("STARKNET", rawEvent.keys[1]),
-          newCounter: BigInt(rawEvent.data[0]).toString(),
-          blockNumber: BigInt(rawEvent.block_number),
-          txHash: evTxHash,
-          logIndex,
-        },
-        tx,
-        chain,
-      );
+    } else if (event?.type === "OrderFulfilled") {
+      const { isFinalFill } = await handleOrderFulfilled(event, tx, chain);
+      if (isFinalFill) await cleanupGhostListings(event.orderHash, tx, chain);
+      out.fulfilledOrCancelledHashes.push(event.orderHash);
+    } else if (event?.type === "OrderCancelled") {
+      await handleOrderCancelled(event, tx, chain);
+      out.fulfilledOrCancelledHashes.push(event.orderHash);
+    } else if (event?.type === "CounterIncremented") {
+      await handleCounterIncremented(event, tx, chain);
     }
   }
 }

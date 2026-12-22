@@ -299,7 +299,7 @@ describe("a run that creates its own collection", () => {
     expect(executed.status).toBe(200);
 
     w.setReceipt("SUCCEEDED", [
-      { from_address: REGISTRY, keys: [COLLECTION_CREATED_SELECTOR, "0x2a", "0x0"], data: [OWNER] },
+      { from_address: REGISTRY, keys: [COLLECTION_CREATED_SELECTOR, "0x2a", "0x0"], data: [OWNER, "0x0", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0", "0x0"] },
     ]);
     const confirmed = await json(w.app, "POST", "/run1/collection/confirm");
     expect(((await confirmed.json()) as { data: { collectionId: string } }).data.collectionId).toBe("42");

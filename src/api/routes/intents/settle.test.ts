@@ -11,11 +11,11 @@ const OFFERER = "0x1111";
 
 function cancelledEvent(orderHash: string) {
   return {
-    from_address: "0xmarketplace",
+    from_address: STARKNET_MARKETPLACE_721_CONTRACT,
     keys: [ORDER_CANCELLED_SELECTOR_HEX, orderHash, OFFERER],
     data: [],
     block_number: 100,
-    transaction_hash: "0xtx",
+    transaction_hash: "0x7e",
     block_hash: "0xblock",
   };
 }
@@ -75,7 +75,7 @@ function fulfilledEvent(fromAddress: string) {
   return {
     from_address: fromAddress,
     keys: [ORDER_FULFILLED_SELECTOR_HEX, ORDER_HASH, OFFERER, "0x2222"],
-    data: [],
+    data: ["0x64", "0x0", "0x0", "0x0", "0x0"],
     block_number: 100,
     transaction_hash: TX_HASH,
     block_hash: "0xblock",
@@ -86,7 +86,6 @@ async function hydrateFulfillmentWith(events: ReturnType<typeof fulfilledEvent>[
   const handleOrderFulfilled = mock((..._args: unknown[]) => Promise.resolve({ isFinalFill: true }));
   mock.module("../../../mirror/handlers/orderFulfilled.js", () => ({
     handleOrderFulfilled,
-    parseRawOrderFulfilled1155: mock(),
   }));
   mock.module("../../../mirror/handlers/transfer.js", () => ({ writeTransfers: mock(() => Promise.resolve()) }));
   mock.module("../../../mirror/handlers/ownership.js", () => ({ writeOwnership: mock(() => Promise.resolve()) }));
