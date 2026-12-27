@@ -118,6 +118,23 @@ describe("an order the client built", () => {
     expect(created).toHaveLength(0);
   });
 
+  test("an offer built by the client is recorded when it matches and refused at another price", async () => {
+    const params = listing();
+    const ok = await app().request("/offer", post({ ...params, built: buildIntent("offer", params, inputs, config) }));
+    expect(ok.status).toBe(201);
+    expect(created).toHaveLength(1);
+    const other = await app().request("/offer", post({ ...params, built: buildIntent("offer", { ...params, price: "1.6" }, inputs, config) }));
+    expect(other.status).toBe(422);
+    expect(await other.json()).toMatchObject({ code: "intent_mismatch" });
+    expect(created).toHaveLength(1);
+  });
+
+  test("an offer with a start time outside the window is refused", async () => {
+    const res = await app().request("/offer", post({ ...listing(), startTime: now() + ORDER_START_WINDOW_SECONDS + 600 }));
+    expect(res.status).toBe(400);
+    expect(created).toHaveLength(0);
+  });
+
   test("a listing whose build adds a call is refused", async () => {
     const params = listing();
     const built = buildIntent("listing", params, inputs, config);
