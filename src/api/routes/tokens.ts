@@ -6,8 +6,7 @@ import { worker } from "../../orchestrator/worker.js";
 import { resolveMetadata } from "../../discovery/index.js";
 import { serializeOrder, serializeToken, batchOrdersByToken } from "../utils/serialize.js";
 import { normalizeAddress } from "../../utils/starknet.js";
-import { ZERO_ADDRESS } from "../../config/constants.js";
-import { isOrderSale } from "../utils/orderSale.js";
+import { tokenHistory } from "../utils/tokenHistory.js";
 import { chainWhere } from "../utils/chainFilter.js";
 import { tokenHolders, tokenBalanceOf } from "../utils/tokenHolders.js";
 import { storedImage } from "../../utils/onchainContent.js";
@@ -301,68 +300,9 @@ tokens.get("/:contract/:tokenId/balances/:owner", chainScope(), async (c) => {
 tokens.get("/:contract/:tokenId/history", chainScope(), validated("query", pageQuery()), async (c) => {
   const { contract, tokenId } = c.req.param();
   const chain = c.get("chain");
-  const { page, limit } = c.req.valid("query");
-  const contractLower = normalizeAddress(chain, contract);
-
-  const [transfers, orders, fills] = await Promise.all([
-    prisma.transfer.findMany({
-      where: { chain, contractAddress: contractLower, tokenId },
-      orderBy: { blockNumber: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    prisma.order.findMany({
-      where: { chain, nftContract: contractLower, nftTokenId: tokenId },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    }),
-    prisma.orderFill.findMany({
-      where: { chain, nftContract: contractLower, nftTokenId: tokenId },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    }),
-  ]);
-
-  const saleTxHashes = new Set(fills.map((fill) => fill.txHash));
-
-  const activities = [
-    ...transfers
-      .filter((t) => !saleTxHashes.has(t.txHash))
-      .map((t) => ({
-        type: t.fromAddress === ZERO_ADDRESS ? "mint" : "transfer",
-        from: t.fromAddress === ZERO_ADDRESS ? null : t.fromAddress,
-        to: t.toAddress,
-        amount: t.amount,
-        blockNumber: t.blockNumber.toString(),
-        txHash: t.txHash,
-        timestamp: t.createdAt,
-      })),
-    ...fills.map((fill) => ({
-      type: "sale",
-      orderHash: fill.orderHash,
-      price: { raw: fill.priceRaw, formatted: fill.priceFormatted, currency: fill.currencySymbol },
-      fulfiller: fill.fulfiller,
-      amount: fill.quantity,
-      txHash: fill.txHash,
-      timestamp: fill.createdAt,
-    })),
-    ...orders.filter((o) => !isOrderSale(o)).map((o) => ({
-      type:
-        o.status === "ACTIVE" && o.offerItemType === "ERC20"
-          ? "offer"
-          : o.status === "ACTIVE"
-          ? "listing"
-          : "cancelled",
-      orderHash: o.orderHash,
-      price: { raw: o.priceRaw, formatted: o.priceFormatted, currency: o.currencySymbol },
-      offerer: o.offerer,
-      fulfiller: o.fulfiller,
-      txHash: o.createdTxHash,
-      timestamp: o.createdAt,
-    })),
-  ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-  return c.json({ data: activities, meta: { page, limit } });
+  const { page, limit, skip } = c.req.valid("query");
+  const { data, total } = await tokenHistory(prisma, { chain, contract: normalizeAddress(chain, contract), tokenId }, { skip, limit });
+  return c.json({ data, meta: { page, limit, total } });
 });
 
 export default tokens;
