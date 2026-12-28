@@ -14,15 +14,7 @@ import {
   buildCreateCoinIntent,
   buildLaunchCoinIntent,
   buildCounterOfferIntent,
-  buildCreateSponsorshipOfferIntent,
-  buildSetSponsorshipOfferOpenIntent,
-  buildPlaceSponsorshipBidIntent,
-  buildRetractSponsorshipBidIntent,
-  buildAcceptSponsorshipBidIntent,
-  buildCreateSponsorshipProposalIntent,
-  buildWithdrawSponsorshipProposalIntent,
-  buildAcceptSponsorshipProposalIntent,
-  buildRejectSponsorshipProposalIntent,
+  sponsorshipIntent,
   buildTransferTokenIntent,
   buildTransferNftIntent,
   buildArchiveNftIntent,
@@ -251,7 +243,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipOfferSchema,
     type: "CREATE_SPONSORSHIP_OFFER",
     requesterField: "author",
-    build: buildCreateSponsorshipOfferIntent,
+    build: sponsorshipIntent("sponsorship-offer"),
     requiresSignature: false,
   });
 
@@ -260,7 +252,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipOfferOpenSchema,
     type: "SET_SPONSORSHIP_OFFER_OPEN",
     requesterField: "author",
-    build: buildSetSponsorshipOfferOpenIntent,
+    build: sponsorshipIntent("sponsorship-offer-open"),
     requiresSignature: false,
   });
 
@@ -269,7 +261,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidSchema,
     type: "PLACE_SPONSORSHIP_BID",
     requesterField: "sponsor",
-    build: buildPlaceSponsorshipBidIntent,
+    build: sponsorshipIntent("sponsorship-bid"),
     requiresSignature: false,
   });
 
@@ -278,7 +270,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidRetractSchema,
     type: "RETRACT_SPONSORSHIP_BID",
     requesterField: "sponsor",
-    build: buildRetractSponsorshipBidIntent,
+    build: sponsorshipIntent("sponsorship-bid-retract"),
     requiresSignature: false,
   });
 
@@ -287,7 +279,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidAcceptSchema,
     type: "ACCEPT_SPONSORSHIP_BID",
     requesterField: "author",
-    build: buildAcceptSponsorshipBidIntent,
+    build: sponsorshipIntent("sponsorship-bid-accept"),
     requiresSignature: false,
   });
 
@@ -296,7 +288,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalSchema,
     type: "CREATE_SPONSORSHIP_PROPOSAL",
     requesterField: "proposer",
-    build: buildCreateSponsorshipProposalIntent,
+    build: sponsorshipIntent("sponsorship-proposal"),
     requiresSignature: false,
   });
 
@@ -305,7 +297,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalWithdrawSchema,
     type: "WITHDRAW_SPONSORSHIP_PROPOSAL",
     requesterField: "proposer",
-    build: buildWithdrawSponsorshipProposalIntent,
+    build: sponsorshipIntent("sponsorship-proposal-withdraw"),
     requiresSignature: false,
   });
 
@@ -314,7 +306,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalAcceptSchema,
     type: "ACCEPT_SPONSORSHIP_PROPOSAL",
     requesterField: "owner",
-    build: buildAcceptSponsorshipProposalIntent,
+    build: sponsorshipIntent("sponsorship-proposal-accept"),
     requiresSignature: false,
   });
 
@@ -323,7 +315,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalRejectSchema,
     type: "REJECT_SPONSORSHIP_PROPOSAL",
     requesterField: "owner",
-    build: buildRejectSponsorshipProposalIntent,
+    build: sponsorshipIntent("sponsorship-proposal-reject"),
     requiresSignature: false,
   });
 

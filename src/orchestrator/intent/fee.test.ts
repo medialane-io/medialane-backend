@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolveFeeConfig } from "@medialane/sdk";
 import { appFeeConfig, dropFeeBps, feeConfigFor, platformFeeCalls } from "./fee.js";
-import { buildAcceptSponsorshipBidIntent, buildAcceptSponsorshipProposalIntent } from "./sponsorship.js";
+import { sponsorshipIntent } from "./sponsorship.js";
 
 const TOKEN = "0x053c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8";
 const FUND = "0x0123";
@@ -30,24 +30,23 @@ describe("platformFeeCalls", () => {
 
 describe("sponsorship accept intents carry the fee", () => {
   const read = {
-    offer: async () => ({ paymentToken: TOKEN }),
-    bid: async () => 5_000_000n,
-    proposal: async () => ({ amount: 2_000_000n, paymentToken: TOKEN }),
+    sponsorshipBidPayment: async () => ({ paymentToken: TOKEN, amount: "5000000" }),
+    sponsorshipProposalPayment: async () => ({ paymentToken: TOKEN, amount: "2000000" }),
   };
 
   test("accept bid appends a fee on the bid amount for a Medialane app", async () => {
-    const built = await buildAcceptSponsorshipBidIntent({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "MEDIALANE_IO" }, read, cfg);
+    const built = await sponsorshipIntent("sponsorship-bid-accept")({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "MEDIALANE_IO" }, read, cfg);
     expect(built.calls).toHaveLength(2);
     expect(built.calls[1]).toEqual({ contractAddress: TOKEN, entrypoint: "transfer", calldata: [FUND, "50000", "0"] });
   });
 
   test("accept proposal appends a fee on the proposal amount", async () => {
-    const built = await buildAcceptSponsorshipProposalIntent({ owner: "0x1", proposalId: "3" }, { appId: "MEDIALANE_STARKNET" }, read, cfg);
+    const built = await sponsorshipIntent("sponsorship-proposal-accept")({ owner: "0x1", proposalId: "3" }, { appId: "MEDIALANE_STARKNET" }, read, cfg);
     expect(built.calls[1]).toEqual({ contractAddress: TOKEN, entrypoint: "transfer", calldata: [FUND, "20000", "0"] });
   });
 
   test("a partner app gets only the protocol call", async () => {
-    const built = await buildAcceptSponsorshipBidIntent({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "PARTNER" }, read, cfg);
+    const built = await sponsorshipIntent("sponsorship-bid-accept")({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "PARTNER" }, read, cfg);
     expect(built.calls).toHaveLength(1);
   });
 });
@@ -73,20 +72,19 @@ describe("the platform fee configuration", () => {
 
 describe("no fee means no chain reads", () => {
   const explode = {
-    offer: async () => { throw new Error("read offer"); },
-    bid: async () => { throw new Error("read bid"); },
-    proposal: async () => { throw new Error("read proposal"); },
+    sponsorshipBidPayment: async () => { throw new Error("read bid"); },
+    sponsorshipProposalPayment: async () => { throw new Error("read proposal"); },
   };
 
   test("a partner app's accept intents never read the contract", async () => {
-    const bid = await buildAcceptSponsorshipBidIntent({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "PARTNER" }, explode, cfg);
-    const proposal = await buildAcceptSponsorshipProposalIntent({ owner: "0x1", proposalId: "3" }, { appId: "PARTNER" }, explode, cfg);
+    const bid = await sponsorshipIntent("sponsorship-bid-accept")({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "PARTNER" }, explode, cfg);
+    const proposal = await sponsorshipIntent("sponsorship-proposal-accept")({ owner: "0x1", proposalId: "3" }, { appId: "PARTNER" }, explode, cfg);
     expect([bid.calls.length, proposal.calls.length]).toEqual([1, 1]);
   });
 
   test("with no fund address configured, Medialane apps don't read the contract either", async () => {
     const off = feeConfigFor(undefined);
-    const bid = await buildAcceptSponsorshipBidIntent({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "MEDIALANE_IO" }, explode, off);
+    const bid = await sponsorshipIntent("sponsorship-bid-accept")({ author: "0x1", offerId: "7", sponsor: "0x2" }, { appId: "MEDIALANE_IO" }, explode, off);
     expect(bid.calls).toHaveLength(1);
   });
 });

@@ -13,6 +13,7 @@ import {
 } from "@medialane/sdk/starknet";
 import { appFeeConfig, type IntentBuildContext } from "./fee.js";
 import { sdkConfig } from "./sdkConfig.js";
+import { sponsorshipReaders } from "./sponsorship.js";
 import type { FulfillOrderIntentBody } from "../../types/intents.js";
 import prisma from "../../db/client.js";
 import { readOwnership } from "../../chainRead/ownership.js";
@@ -68,6 +69,7 @@ function toIntentOrder(order: OnChainOrderDetails): IntentOrder {
 }
 
 export const orderReaders: IntentReaders = {
+  ...sponsorshipReaders,
   counterOf: (offerer, standard) => (standard === "ERC1155" ? fetchCounter1155(offerer) : fetchCounter(offerer)),
   royaltyCapOf: fetchRoyaltyMaxBps,
   async orderOf(orderHash) {

@@ -14,17 +14,7 @@ export {
   buildCreateTierIntent,
 } from "./collection.js";
 export { buildCreateCoinIntent, buildLaunchCoinIntent } from "./coin.js";
-export {
-  buildCreateSponsorshipOfferIntent,
-  buildSetSponsorshipOfferOpenIntent,
-  buildPlaceSponsorshipBidIntent,
-  buildRetractSponsorshipBidIntent,
-  buildAcceptSponsorshipBidIntent,
-  buildCreateSponsorshipProposalIntent,
-  buildWithdrawSponsorshipProposalIntent,
-  buildAcceptSponsorshipProposalIntent,
-  buildRejectSponsorshipProposalIntent,
-} from "./sponsorship.js";
+export { sponsorshipIntent } from "./sponsorship.js";
 export { platformFeeCalls, type IntentBuildContext, type IntentCall } from "./fee.js";
 export {
   buildTransferTokenIntent,

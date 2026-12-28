@@ -1,0 +1,445 @@
+{
+  "fund": "0x064c51746dbcb7498cc6e4b8abfcacd60805c0762b0411bb0515c611b5ae8223",
+  "contract": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+  "payment": {
+    "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+    "amount": "1000000000000000001"
+  },
+  "cases": {
+    "offer": {
+      "kind": "sponsorship-offer",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "nftContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "42",
+        "minAmount": "1000000",
+        "duration": 2592000,
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "licenseTermsUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/license.json",
+        "transferable": true,
+        "royaltyBps": 750
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "create_offer",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "42",
+            "0",
+            "1000000",
+            "0",
+            "2592000",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f6c6963656e73652e6a736f6e",
+            "0x11",
+            "1",
+            "750",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    },
+    "offerForOneSponsor": {
+      "kind": "sponsorship-offer",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "nftContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "42",
+        "minAmount": "1000000",
+        "duration": 2592000,
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "licenseTermsUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/license.json",
+        "transferable": false,
+        "royaltyBps": 750,
+        "specificSponsor": "0x0999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "create_offer",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "42",
+            "0",
+            "1000000",
+            "0",
+            "2592000",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f6c6963656e73652e6a736f6e",
+            "0x11",
+            "0",
+            "750",
+            "0",
+            "0",
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497"
+          ]
+        }
+      ]
+    },
+    "offerLargeValues": {
+      "kind": "sponsorship-offer",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "nftContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "1606938044258990275541962092341162602522202993782792958758165",
+        "minAmount": "1606938044258990275541962092341162602522202993782792958758165",
+        "duration": 2592000,
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "licenseTermsUri": "Términos — açaí ✓ ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/license.json",
+        "transferable": true,
+        "royaltyBps": 10000
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "create_offer",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "123456789",
+            "4722366482869645213696",
+            "123456789",
+            "4722366482869645213696",
+            "2592000",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "0x3",
+            "0x54c3a9726d696e6f7320e280942061c3a761c3ad20e29c9320697066733a2f",
+            "0x2f62616679626569676479727a74357366703775646d376875373675683779",
+            "0x32366e6633656675796c71616266336f636c67747179353566627a64692f6c",
+            "0x6963656e73652e6a736f6e",
+            "0xb",
+            "1",
+            "10000",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    },
+    "offerClose": {
+      "kind": "sponsorship-offer-open",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "offerId": "7",
+        "open": false
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "set_offer_open",
+          "calldata": [
+            "7",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "offerReopen": {
+      "kind": "sponsorship-offer-open",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "offerId": "1606938044258990275541962092341162602522202993782792958758165",
+        "open": true
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "set_offer_open",
+          "calldata": [
+            "123456789",
+            "4722366482869645213696",
+            "1"
+          ]
+        }
+      ]
+    },
+    "bid": {
+      "kind": "sponsorship-bid",
+      "params": {
+        "sponsor": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "offerId": "7",
+        "amount": "1000000",
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "entrypoint": "approve",
+          "calldata": [
+            "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+            "1000000",
+            "0"
+          ]
+        },
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "place_bid",
+          "calldata": [
+            "7",
+            "0",
+            "1000000",
+            "0"
+          ]
+        }
+      ]
+    },
+    "bidLargeAmount": {
+      "kind": "sponsorship-bid",
+      "params": {
+        "sponsor": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "offerId": "7",
+        "amount": "1606938044258990275541962092341162602522202993782792958758165",
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "entrypoint": "approve",
+          "calldata": [
+            "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+            "123456789",
+            "4722366482869645213696"
+          ]
+        },
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "place_bid",
+          "calldata": [
+            "7",
+            "0",
+            "123456789",
+            "4722366482869645213696"
+          ]
+        }
+      ]
+    },
+    "bidRetract": {
+      "kind": "sponsorship-bid-retract",
+      "params": {
+        "sponsor": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "offerId": "7"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "retract_bid",
+          "calldata": [
+            "7",
+            "0"
+          ]
+        }
+      ]
+    },
+    "bidAccept": {
+      "kind": "sponsorship-bid-accept",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "offerId": "7",
+        "sponsor": "0x0999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "accept_bid",
+          "calldata": [
+            "7",
+            "0",
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497"
+          ]
+        },
+        {
+          "contractAddress": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "entrypoint": "transfer",
+          "calldata": [
+            "0x064c51746dbcb7498cc6e4b8abfcacd60805c0762b0411bb0515c611b5ae8223",
+            "10000000000000000",
+            "0"
+          ]
+        }
+      ]
+    },
+    "bidAcceptWithoutFee": {
+      "kind": "sponsorship-bid-accept",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "offerId": "7",
+        "sponsor": "0x0999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "noFee": true,
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "accept_bid",
+          "calldata": [
+            "7",
+            "0",
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497"
+          ]
+        }
+      ]
+    },
+    "proposal": {
+      "kind": "sponsorship-proposal",
+      "params": {
+        "proposer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "nftContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "42",
+        "amount": "1000000",
+        "duration": 2592000,
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "licenseTermsUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/license.json",
+        "transferable": false,
+        "royaltyBps": 0
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "propose_sponsorship",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "42",
+            "0",
+            "1000000",
+            "0",
+            "2592000",
+            "0",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f6c6963656e73652e6a736f6e",
+            "0x11",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "proposalWithExpiry": {
+      "kind": "sponsorship-proposal",
+      "params": {
+        "proposer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "nftContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "42",
+        "amount": "1606938044258990275541962092341162602522202993782792958758165",
+        "duration": 2592000,
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "licenseTermsUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/license.json",
+        "transferable": true,
+        "royaltyBps": 500,
+        "validUntil": 1900000000
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "propose_sponsorship",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "42",
+            "0",
+            "123456789",
+            "4722366482869645213696",
+            "2592000",
+            "1900000000",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f6c6963656e73652e6a736f6e",
+            "0x11",
+            "1",
+            "500",
+            "0"
+          ]
+        }
+      ]
+    },
+    "proposalWithdraw": {
+      "kind": "sponsorship-proposal-withdraw",
+      "params": {
+        "proposer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "proposalId": "9"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "withdraw_proposal",
+          "calldata": [
+            "9",
+            "0"
+          ]
+        }
+      ]
+    },
+    "proposalAccept": {
+      "kind": "sponsorship-proposal-accept",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "proposalId": "9"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "accept_proposal",
+          "calldata": [
+            "9",
+            "0"
+          ]
+        },
+        {
+          "contractAddress": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "entrypoint": "transfer",
+          "calldata": [
+            "0x064c51746dbcb7498cc6e4b8abfcacd60805c0762b0411bb0515c611b5ae8223",
+            "10000000000000000",
+            "0"
+          ]
+        }
+      ]
+    },
+    "proposalAcceptWithoutFee": {
+      "kind": "sponsorship-proposal-accept",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "proposalId": "9"
+      },
+      "noFee": true,
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "accept_proposal",
+          "calldata": [
+            "9",
+            "0"
+          ]
+        }
+      ]
+    },
+    "proposalReject": {
+      "kind": "sponsorship-proposal-reject",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "proposalId": "9"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x03729ebe0fedf29ec97fca34db09174772af7f870af26a26e024a61040143e5c",
+          "entrypoint": "reject_proposal",
+          "calldata": [
+            "9",
+            "0"
+          ]
+        }
+      ]
+    }
+  }
+}
