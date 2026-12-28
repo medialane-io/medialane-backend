@@ -6,7 +6,7 @@ import {
   registerProvisioning,
   type RegisterInput,
   type RegisterResult,
-} from "../../../api/routes/business-provisioning.js";
+} from "../../../provisioning/register.js";
 
 export interface CertificateEmissionDeps {
   resolveWallets(guests: string[]): Promise<RecipientWallet[]>;

@@ -1,51 +1,37 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import { requireSession } from "../middleware/sessionGuard.js";
-import { composeIntentCalls, prismaSponsorIntentDeps, type SponsorIntentDeps } from "./sponsorIntents.js";
-import { CallData, PaymasterRpc, uint256, type Call } from "starknet";
-import { getTokenBySymbol, getCoordinates } from "@medialane/sdk";
-import { buildSetFirstGuardianCall, deploymentIsMediaWallet, ownerConstructorCalldata, sameFelt, typedDataMatchesCalls, type SponsorshipFailureCode } from "@medialane/sdk/starknet";
-import { consumeSiwsProof, type ProvenWallet, type SiwsProofInput, type SiwsProofResult } from "../../auth/walletProof.js";
-import { env } from "../../config/env.js";
-import { guardianPubkeyWith } from "../../utils/guardianKey.js";
-import { toIntentCall } from "../../orchestrator/intent/calls.js";
-import { createLogger } from "../../utils/logger.js";
-import { attachDeployedWallet, WalletAlreadyAttachedError, WalletOwnedElsewhereError, WalletReplacementLimitError } from "../../utils/account.js";
-import { GuardianUnavailableError, productionCosign, productionCosignHash, type Cosign } from "../../utils/guardianCosign.js";
-import { parseSelfPayDetails, selfPayTransactionHash, walletAccepts } from "../../utils/selfPayTransaction.js";
+import { typedDataMatchesCalls } from "@medialane/sdk/starknet";
 import type { VerifyResult } from "../../auth/verify.js";
-import { callRpc, normalizeAddress } from "../../utils/starknet.js";
-import { callerApp } from "../../utils/caller.js";
+import { consumeSiwsProof, type ProvenWallet, type SiwsProofInput, type SiwsProofResult } from "../../auth/walletProof.js";
+import { buildDeployment, sponsoredWalletOwner } from "../../gas/deployment.js";
+import {
+  buildSponsoredInvoke,
+  classifyPaymasterError,
+  defaultClient,
+  executeSponsoredDeploy,
+  executeSponsoredInvoke,
+  type PaymasterClient,
+} from "../../gas/paymaster.js";
+import { productionSelfPaySigning, type SelfPaySigning } from "../../gas/selfPay.js";
+import { composeIntentCalls, prismaSponsorIntentDeps, type SponsorIntentDeps } from "../../gas/sponsorIntents.js";
 import { bill } from "../../payments/usage.js";
-import type { HeldWallet } from "../../auth/heldWallet.js";
 import type { AppEnv } from "../../types/hono.js";
+import { attachDeployedWallet, WalletAlreadyAttachedError, WalletOwnedElsewhereError, WalletReplacementLimitError } from "../../utils/account.js";
+import { callerApp } from "../../utils/caller.js";
+import { GuardianUnavailableError, productionCosign, type Cosign } from "../../utils/guardianCosign.js";
+import { createLogger } from "../../utils/logger.js";
+import { parseSelfPayDetails, selfPayTransactionHash } from "../../utils/selfPayTransaction.js";
+import { normalizeAddress } from "../../utils/starknet.js";
+import { requireSession } from "../middleware/sessionGuard.js";
 
 const log = createLogger("routes:paymaster");
 
-const AVNU_PAYMASTER_URL = "https://starknet.paymaster.avnu.fi";
 const REPLACEMENT_LIMIT = { error: "Please try again tomorrow", code: "wallet_replacement_limit" } as const;
-const SPONSORED = { version: "0x1", feeMode: { mode: "sponsored" } } as const;
 const INTENTS_REQUIRED = { error: "Sponsorship needs intents", code: "sponsor_unavailable" } as const;
 
 const NETWORK_UNAVAILABLE = { error: "The network can't be reached right now. Please try again in a moment.", code: "network_unavailable" } as const;
 const WRONG_SIGNATURE = { error: "That signature is not for these actions", code: "invalid_request" } as const;
 const ALREADY_SENT = { error: "These actions are already on their way", code: "invalid_request" } as const;
 const SIGNATURE_PART = /^(0x[0-9a-fA-F]{1,64}|[0-9]{1,78})$/;
-
-export interface SelfPaySigning {
-  cosign(holder: HeldWallet, transactionHash: string, ownerSignature: string[]): Promise<string[]>;
-  verify(wallet: string, transactionHash: string, signature: string[]): Promise<VerifyResult>;
-}
-
-const productionSelfPaySigning: SelfPaySigning = {
-  cosign: productionCosignHash,
-  verify: (wallet, transactionHash, signature) =>
-    walletAccepts((request) => callRpc((provider) => provider.callContract(request)), wallet, transactionHash, signature),
-};
-
-export interface PaymasterClient {
-  buildTransaction(req: unknown, opts: unknown): Promise<unknown>;
-  executeTransaction(req: unknown, opts: unknown): Promise<unknown>;
-}
 
 export type AttachWallet = (input: { accountId: string; appId: string; wallet: ProvenWallet; replace: boolean }) => Promise<void>;
 
@@ -58,218 +44,10 @@ function parseProof(value: unknown): { nonce: string; signature: string[] } | nu
   return signature.every((part) => typeof part === "string") ? { nonce: proof.nonce, signature: signature as string[] } : null;
 }
 
-function singleOwnerKey(deployment: unknown): string | null {
-  const calldata = (deployment as { calldata: string[] }).calldata;
-  const key = calldata[1];
-  if (!key || calldata.length !== 3) return null;
-  return ownerConstructorCalldata(key).every((value, i) => sameFelt(value, calldata[i])) ? key : null;
-}
-
 const SIGN_IN_TO_DEPLOY = { error: "Sign in to create your wallet", code: "invalid_request_auth" } as const;
 const ALREADY_SET_UP = { error: "Your account is already set up.", code: "already_set_up" } as const;
 const WALLET_NOT_LINKED = { error: "We couldn't set up your wallet. Please try again.", code: "wallet_link_failed" } as const;
 const WALLET_NOT_PROVEN = { error: WALLET_NOT_LINKED.error, code: "wallet_proof_failed" } as const;
-
-export function defaultClient(): PaymasterClient {
-  const apiKey = process.env.AVNU_PAYMASTER_API_KEY;
-  if (!apiKey) throw new Error("AVNU_PAYMASTER_API_KEY is not set");
-  return new PaymasterRpc({
-    nodeUrl: AVNU_PAYMASTER_URL,
-    headers: { "x-paymaster-api-key": apiKey },
-  }) as unknown as PaymasterClient;
-}
-
-export interface PaymasterErrorResult {
-  status: 422 | 502 | 503;
-  message: string;
-  code: SponsorshipFailureCode;
-  detail: string;
-}
-
-export function redactUrls(text: string): string {
-  return text.replace(/https?:\/\/[^\s"'<>]+/g, "[url]");
-}
-
-export function classifyPaymasterError(err: unknown, stage: "build" | "execute" = "build"): PaymasterErrorResult {
-  const text =
-    err instanceof Error
-      ? `${err.message}`
-      : typeof err === "object" && err !== null
-        ? JSON.stringify(err)
-        : String(err ?? "");
-  const detail = redactUrls(text).slice(0, 1500);
-
-  if (text.includes("AVNU_PAYMASTER_API_KEY")) {
-    return { status: 503, message: "Gas sponsorship is not configured", code: "sponsor_unavailable", detail };
-  }
-
-  if (text.includes("ENTRYPOINT_NOT_FOUND")) {
-    return {
-      status: 422,
-      message: "The account is not deployed yet, so it cannot sign a sponsored transaction",
-      code: "account_not_deployed",
-      detail,
-    };
-  }
-
-  if (text.includes("TRANSACTION_EXECUTION_ERROR") || text.includes("execution_error")) {
-    if (/insufficient balance|u256_sub overflow/i.test(text)) {
-      return { status: 422, message: "The account balance does not cover this transaction", code: "insufficient_balance", detail };
-    }
-    return { status: 422, message: "The transaction could not be executed as submitted", code: "not_executable", detail };
-  }
-
-  if (stage === "execute") {
-    return { status: 502, message: "The sponsored transaction may have been submitted. Check your activity before trying again.", code: "may_have_broadcast", detail };
-  }
-  return { status: 502, message: "Gas sponsorship is temporarily unavailable", code: "sponsor_unavailable", detail };
-}
-
-function txHashOf(result: unknown): string {
-  return (result as { transaction_hash: string }).transaction_hash;
-}
-
-export async function executeSponsoredDeploy(
-  input: { ownerAddress: string; typedData: unknown; signature: string[]; deployment: unknown },
-  clientFactory: () => PaymasterClient = defaultClient,
-): Promise<string> {
-  const result = await clientFactory().executeTransaction(
-    {
-      type: "deploy_and_invoke",
-      deployment: input.deployment,
-      invoke: {
-        userAddress: input.ownerAddress,
-        typedData: input.typedData,
-        signature: input.signature,
-      },
-    },
-    SPONSORED,
-  );
-  return txHashOf(result);
-}
-
-export async function executeOwnSponsoredInvoke(
-  input: { userAddress: string; calls: Call[]; sign: (typedData: unknown) => string[] | Promise<string[]> },
-  clientFactory: () => PaymasterClient = defaultClient,
-): Promise<string> {
-  const client = clientFactory();
-  const prepared = (await client.buildTransaction(
-    { type: "invoke", invoke: { userAddress: input.userAddress, calls: input.calls } },
-    SPONSORED,
-  )) as { typed_data: unknown };
-  const result = await client.executeTransaction(
-    {
-      type: "invoke",
-      invoke: { userAddress: input.userAddress, typedData: prepared.typed_data, signature: await input.sign(prepared.typed_data) },
-    },
-    SPONSORED,
-  );
-  return txHashOf(result);
-}
-
-export interface SponsoredInvokeDeps {
-  clientFactory: () => PaymasterClient;
-}
-
-export type SponsoredOutcome =
-  | { status: 200; body: Record<string, unknown> }
-  | { status: 400 | 422 | 502 | 503; body: { error: string; code: SponsorshipFailureCode; detail?: string } };
-
-export async function buildSponsoredInvoke(
-  deps: SponsoredInvokeDeps,
-  body: { userAddress?: string; calls?: unknown[] },
-): Promise<SponsoredOutcome> {
-  if (!body.userAddress || !body.calls?.length) {
-    return { status: 400, body: { error: "userAddress and a non-empty calls array are required", code: "invalid_request" } };
-  }
-  try {
-    const prepared = (await deps.clientFactory().buildTransaction(
-      { type: "invoke", invoke: { userAddress: body.userAddress, calls: body.calls } },
-      SPONSORED,
-    )) as { typed_data: unknown };
-    return { status: 200, body: { typedData: prepared.typed_data } };
-  } catch (err) {
-    const failure = classifyPaymasterError(err);
-    log.warn({ err, status: failure.status }, "sponsored invoke build failed");
-    return { status: failure.status, body: { error: failure.message, code: failure.code, detail: failure.detail } };
-  }
-}
-
-export async function executeSponsoredInvoke(
-  deps: SponsoredInvokeDeps,
-  body: { userAddress?: string; typedData?: unknown; signature?: string[] },
-): Promise<SponsoredOutcome> {
-  if (!body.userAddress || !body.typedData || !body.signature) {
-    return { status: 400, body: { error: "userAddress, typedData and signature are required", code: "invalid_request" } };
-  }
-  try {
-    const result = await deps.clientFactory().executeTransaction(
-      {
-        type: "invoke",
-        invoke: { userAddress: body.userAddress, typedData: body.typedData, signature: body.signature },
-      },
-      SPONSORED,
-    );
-    return { status: 200, body: { transactionHash: txHashOf(result) } };
-  } catch (err) {
-    const failure = classifyPaymasterError(err, "execute");
-    log.warn({ err, status: failure.status }, "sponsored invoke execute failed");
-    return { status: failure.status, body: { error: failure.message, code: failure.code, detail: failure.detail } };
-  }
-}
-
-export type DeploymentBuildOutcome =
-  | { status: 200; body: { typedData: unknown; deployment: unknown; calls: unknown[] } }
-  | { status: 500 | 502 | 503 | 400 | 422; body: { error: string; code: string; detail?: string } };
-
-export function deploymentCalls(ownerAddress: string, guardianSecret: string = env.GUARDIAN_SECRET) {
-  const guardian = guardianPubkeyWith(guardianSecret, ownerAddress);
-  if (guardian) return [toIntentCall(buildSetFirstGuardianCall(ownerAddress, guardian))];
-  const strk = getTokenBySymbol("STRK");
-  if (!strk) throw new Error("STRK token not found in registry");
-  return [{ contractAddress: strk.address, entrypoint: "transfer", calldata: CallData.compile([ownerAddress, uint256.bnToUint256(0)]) as string[] }];
-}
-
-export async function buildDeployment(
-  deps: { clientFactory: () => PaymasterClient },
-  body: { ownerPubkey: string; ownerAddress: string; salt?: string },
-): Promise<DeploymentBuildOutcome> {
-  const strk = getTokenBySymbol("STRK");
-  if (!strk) return { status: 500, body: { error: "STRK token not found in registry", code: "sponsor_unavailable" } };
-
-  const classHash = getCoordinates("STARKNET").mediaWalletClassHash;
-  if (!classHash) {
-    return { status: 500, body: { error: "Media Wallet class hash is not configured", code: "sponsor_unavailable" } };
-  }
-
-  const calls = deploymentCalls(body.ownerAddress);
-
-  try {
-    const prepared = (await deps.clientFactory().buildTransaction(
-      {
-        type: "deploy_and_invoke",
-        deployment: {
-          address: body.ownerAddress,
-          class_hash: classHash,
-          salt: body.salt ?? "0x0",
-          calldata: ownerConstructorCalldata(body.ownerPubkey),
-          version: 1,
-        },
-        invoke: {
-          userAddress: body.ownerAddress,
-          calls,
-        },
-      },
-      SPONSORED,
-    )) as { typed_data: unknown; deployment: unknown };
-
-    return { status: 200, body: { typedData: prepared.typed_data, deployment: prepared.deployment, calls } };
-  } catch (err) {
-    const failure = classifyPaymasterError(err);
-    log.warn({ err, status: failure.status }, "sponsored deploy build failed");
-    return { status: failure.status, body: { error: failure.message, code: failure.code, detail: failure.detail } };
-  }
-}
 
 export interface PaymasterDeps {
   clientFactory: () => PaymasterClient;
@@ -401,13 +179,7 @@ export default function paymaster({
     if (!body?.ownerAddress || !body.typedData || !body.signature || !body.deployment) {
       return c.json({ error: "ownerAddress, typedData, signature and deployment are required", code: "invalid_request" }, 400);
     }
-    const classHash = getCoordinates("STARKNET").mediaWalletClassHash;
-    const ownerKey =
-      classHash &&
-      deploymentIsMediaWallet(body.deployment, body.ownerAddress, classHash) &&
-      typedDataMatchesCalls(body.typedData, deploymentCalls(body.ownerAddress))
-        ? singleOwnerKey(body.deployment)
-        : null;
+    const ownerKey = sponsoredWalletOwner({ ...body, ownerAddress: body.ownerAddress });
     if (!ownerKey) {
       return c.json({ error: "Only a Media Wallet deployment can be sponsored", code: "invalid_request" }, 400);
     }
@@ -429,19 +201,11 @@ export default function paymaster({
       return c.json(WALLET_NOT_LINKED, 500);
     }
     try {
-      const result = await clientFactory().executeTransaction(
-        {
-          type: "deploy_and_invoke",
-          deployment: body.deployment,
-          invoke: {
-            userAddress: body.ownerAddress,
-            typedData: body.typedData,
-            signature: body.signature,
-          },
-        },
-        SPONSORED,
+      const transactionHash = await executeSponsoredDeploy(
+        { ownerAddress: body.ownerAddress, typedData: body.typedData, signature: body.signature, deployment: body.deployment },
+        clientFactory,
       );
-      return c.json({ transactionHash: txHashOf(result) });
+      return c.json({ transactionHash });
     } catch (err) {
       const failure = classifyPaymasterError(err, "execute");
       log.warn({ err, status: failure.status }, "sponsored deploy execute failed");

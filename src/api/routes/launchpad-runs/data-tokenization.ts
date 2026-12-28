@@ -22,7 +22,7 @@ import {
 } from "../../../launchpad/services/data-tokenization/progress.js";
 import { buildCollectionMetadata } from "@medialane/sdk";
 import { registryMintCalls, type RegistryCall } from "../../../launchpad/services/data-tokenization/mint-calls.js";
-import { buildSponsoredInvoke } from "../paymaster.js";
+import { buildSponsoredInvoke } from "../../../gas/paymaster.js";
 import { assertOwnsWallet, indexParam, walletBody, type ReceiptEvent, type RunContext } from "./context.js";
 import { NotReady, type ActiveBase, type RunServiceSteps, type SponsoredStep } from "./steps.js";
 import { validated } from "../../http/validate.js";
@@ -47,8 +47,6 @@ export function createdCollectionId(events: ReceiptEvent[], registry: string): s
   }
   return null;
 }
-
-
 
 export function dataTokenizationSteps(ctx: RunContext): RunServiceSteps<ActiveRun> {
   const ex = () => ctx.execution();

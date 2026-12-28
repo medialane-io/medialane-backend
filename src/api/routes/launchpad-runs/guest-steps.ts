@@ -19,7 +19,7 @@ import {
   type GuestRunSpec,
 } from "../../../launchpad/services/guest-run.js";
 import type { RecipientWallet } from "../../../utils/recipientWallets.js";
-import type { RegisterInput, RegisterResult } from "../business-provisioning.js";
+import type { RegisterInput, RegisterResult } from "../../../provisioning/register.js";
 import { assertOwnsWallet, walletBody, type ReceiptEvent, type RunContext } from "./context.js";
 import { NotReady, type ActiveBase, type RunFiles, type SponsoredStep, type StepTools } from "./steps.js";
 import { validated } from "../../http/validate.js";

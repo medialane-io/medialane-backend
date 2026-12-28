@@ -4,7 +4,8 @@ import type { AppEnv } from "../../types/hono.js";
 import { provisioningKeyWith } from "../../utils/provisioningKey.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { billedCredits, billedUnits } from "../../payments/usage.js";
-import { createBusinessProvisioningRoutes, type BusinessProvisioningDeps } from "./business-provisioning.js";
+import type { BusinessProvisioningDeps } from "../../provisioning/register.js";
+import { createBusinessProvisioningRoutes } from "./business-provisioning.js";
 
 const SECRET = "c".repeat(64);
 

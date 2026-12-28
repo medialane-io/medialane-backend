@@ -1,9 +1,9 @@
 import { test, expect, mock } from "bun:test";
 import { num } from "starknet";
-import { ORDER_CANCELLED_SELECTOR_HEX, ORDER_FULFILLED_SELECTOR_HEX } from "./_shared.js";
-import { STARKNET_MARKETPLACE_721_CONTRACT } from "../../../config/constants.js";
+import { ORDER_CANCELLED_SELECTOR_HEX, ORDER_FULFILLED_SELECTOR_HEX } from "./settle.js";
+import { STARKNET_MARKETPLACE_721_CONTRACT } from "../../config/constants.js";
 
-const actualTxVerifier = await import("../../../utils/txVerifier.js");
+const actualTxVerifier = await import("../../utils/txVerifier.js");
 
 const ORDER_HASH = "0x1234";
 const OTHER_ORDER_HASH = "0x5678";
@@ -22,11 +22,11 @@ function cancelledEvent(orderHash: string) {
 
 test("hydrateCancellationFromTx does not mark an order cancelled when the tx has no matching OrderCancelled event", async () => {
   const handleOrderCancelled = mock((_event: { orderHash: string }, ..._rest: unknown[]) => Promise.resolve());
-  mock.module("../../../mirror/handlers/orderCancelled.js", () => ({ handleOrderCancelled }));
-  mock.module("../../../db/client.js", () => ({
+  mock.module("../../mirror/handlers/orderCancelled.js", () => ({ handleOrderCancelled }));
+  mock.module("../../db/client.js", () => ({
     default: { $transaction: mock((fn: (tx: unknown) => unknown) => fn({})) },
   }));
-  mock.module("../../../utils/txVerifier.js", () => ({
+  mock.module("../../utils/txVerifier.js", () => ({
     ...actualTxVerifier,
     verifyMarketplaceTx: mock(),
     verifyTransactionSucceeded: mock(),
@@ -45,11 +45,11 @@ test("hydrateCancellationFromTx does not mark an order cancelled when the tx has
 
 test("hydrateCancellationFromTx marks the order cancelled only for a matching OrderCancelled event", async () => {
   const handleOrderCancelled = mock((_event: { orderHash: string }, ..._rest: unknown[]) => Promise.resolve());
-  mock.module("../../../mirror/handlers/orderCancelled.js", () => ({ handleOrderCancelled }));
-  mock.module("../../../db/client.js", () => ({
+  mock.module("../../mirror/handlers/orderCancelled.js", () => ({ handleOrderCancelled }));
+  mock.module("../../db/client.js", () => ({
     default: { $transaction: mock((fn: (tx: unknown) => unknown) => fn({})) },
   }));
-  mock.module("../../../utils/txVerifier.js", () => ({
+  mock.module("../../utils/txVerifier.js", () => ({
     ...actualTxVerifier,
     verifyMarketplaceTx: mock(),
     verifyTransactionSucceeded: mock(),
@@ -84,22 +84,22 @@ function fulfilledEvent(fromAddress: string) {
 
 async function hydrateFulfillmentWith(events: ReturnType<typeof fulfilledEvent>[]) {
   const handleOrderFulfilled = mock((..._args: unknown[]) => Promise.resolve({ isFinalFill: true }));
-  mock.module("../../../mirror/handlers/orderFulfilled.js", () => ({
+  mock.module("../../mirror/handlers/orderFulfilled.js", () => ({
     handleOrderFulfilled,
   }));
-  mock.module("../../../mirror/handlers/transfer.js", () => ({ writeTransfers: mock(() => Promise.resolve()) }));
-  mock.module("../../../mirror/handlers/ownership.js", () => ({ writeOwnership: mock(() => Promise.resolve()) }));
-  mock.module("../../../chainRead/ownership.js", () => ({
+  mock.module("../../mirror/handlers/transfer.js", () => ({ writeTransfers: mock(() => Promise.resolve()) }));
+  mock.module("../../mirror/handlers/ownership.js", () => ({ writeOwnership: mock(() => Promise.resolve()) }));
+  mock.module("../../chainRead/ownership.js", () => ({
     ownershipKeys: () => [],
     readOwnership: mock(() => Promise.resolve([])),
   }));
-  mock.module("../../../orchestrator/transferFollowup.js", () => ({
+  mock.module("../transferFollowup.js", () => ({
     runTransferFollowups: mock(() => Promise.resolve({})),
   }));
-  mock.module("../../../db/client.js", () => ({
+  mock.module("../../db/client.js", () => ({
     default: { $transaction: mock((fn: (tx: unknown) => unknown) => fn({})) },
   }));
-  mock.module("../../../utils/txVerifier.js", () => ({
+  mock.module("../../utils/txVerifier.js", () => ({
     ...actualTxVerifier,
     fetchReceiptEvents: mock(() => Promise.resolve(events)),
   }));

@@ -1,6 +1,7 @@
 import { parseAmount } from "@medialane/sdk";
-import { SUPPORTED_TOKENS } from "../../config/constants.js";
-import type { OnChainOrderDetails } from "../../types/marketplace.js";
+import { SUPPORTED_TOKENS } from "../config/constants.js";
+import type { OnChainOrderDetails } from "../types/marketplace.js";
+import { Refusal } from "../utils/refusal.js";
 
 export type RemixStandard = "ERC721" | "ERC1155";
 
@@ -78,4 +79,34 @@ export function parseLicensePrice(value: string): { price: string; currencyAddre
   const token = SUPPORTED_TOKENS.find((t) => t.symbol.toUpperCase() === symbol.toUpperCase());
   if (!token || !DECIMAL_AMOUNT.test(amount)) return null;
   return { price: parseAmount(amount, token.decimals), currencyAddress: token.address };
+}
+
+export interface TokenAttribute {
+  trait_type: string;
+  value: string;
+}
+
+const OPEN_LICENSES = ["CC0", "CC BY", "CC BY-SA", "CC BY-NC"];
+
+/** The remix terms written on an openly licensed token. */
+export function openLicenseTerms(attributes: TokenAttribute[]) {
+  const valueOf = (trait: string) => attributes.find((a) => a.trait_type === trait)?.value;
+
+  const licenseType = valueOf("License");
+  if (!licenseType || !OPEN_LICENSES.includes(licenseType)) throw new Refusal(422, "Token does not have an open license");
+  const written = attributes.find((a) => a.trait_type === "License Price");
+  if (!written) throw new Refusal(422, "Token has no License Price attribute");
+  const price = parseLicensePrice(written.value);
+  if (!price) {
+    throw new Refusal(422, `Invalid License Price format: "${written.value}". Expected "<amount> <SYMBOL>" e.g. "0.5 STRK"`);
+  }
+
+  return {
+    licenseType,
+    proposedPrice: price.price,
+    proposedCurrency: price.currencyAddress,
+    commercial: valueOf("Commercial Use")?.toLowerCase() === "yes",
+    derivatives: valueOf("Derivatives")?.toLowerCase() !== "no",
+    royaltyPct: parseInt(valueOf("Royalty")?.replace("%", "") ?? "", 10) || undefined,
+  };
 }

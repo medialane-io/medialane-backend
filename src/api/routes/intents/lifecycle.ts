@@ -11,16 +11,10 @@ import { currentSession } from "../../../utils/accountSession.js";
 import { callRpc } from "../../../utils/starknet.js";
 import { walletAccepts } from "../../../utils/selfPayTransaction.js";
 import { starknet } from "@medialane/sdk/contract";
-import {
-  log,
-  MARKETPLACE_INTENT_TYPES,
-  RECEIPT_HYDRATED_INTENT_TYPES,
-} from "./_shared.js";
+import { log } from "./_shared.js";
+import { MARKETPLACE_INTENT_TYPES, RECEIPT_HYDRATED_INTENT_TYPES, verifyAndSettle } from "../../../orchestrator/intent/settle.js";
 
 const { confirmSchema, signatureSchema } = starknet;
-import {
-  verifyAndSettle,
-} from "./settle.js";
 import { notFound } from "../../http/errors.js";
 import { validated } from "../../http/validate.js";
 

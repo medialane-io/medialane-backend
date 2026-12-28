@@ -54,7 +54,7 @@ mock.module("../../db/client.js", () => ({
   },
 }));
 
-mock.module("./remix-offers.chain.js", () => ({
+mock.module("../../remix/chain.js", () => ({
   remixLinkDeps: {
     collectionStandard: async () => "ERC721",
     ownsToken: async () => {

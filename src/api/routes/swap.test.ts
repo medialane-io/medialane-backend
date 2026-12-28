@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
-import swap, { resolveSwapToken, resolveSwapAmount } from "./swap.js";
+import { resolveSwapAmount, resolveSwapToken } from "../../orchestrator/intent/swap.js";
+import swap from "./swap.js";
 import type { AppEnv } from "../../types/hono.js";
 
 const STRK = "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";

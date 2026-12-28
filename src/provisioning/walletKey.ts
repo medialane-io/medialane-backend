@@ -5,7 +5,7 @@ import prisma from "../db/client.js";
 import { currentWalletOf, type HeldWallet } from "../auth/heldWallet.js";
 import { createProvider } from "../utils/starknet.js";
 import { provisioningKey, type ProvisioningKey } from "../utils/provisioningKey.js";
-import { executeOwnSponsoredInvoke } from "../api/routes/paymaster.js";
+import { executeOwnSponsoredInvoke } from "../gas/paymaster.js";
 import { productionCosign } from "../utils/guardianCosign.js";
 
 export interface WalletKeyDeps {
@@ -19,7 +19,6 @@ export interface WalletKeyDeps {
 export type WalletKeyOutcome =
   | { status: 200; walletAddress: string; removeOwnerGuid: string | null }
   | { status: 403 | 404 | 409 | 502; error: string };
-
 
 const ownsWallet = (owners: string[], pubkey: string) => owners.some((g) => sameFelt(g, computeOwnerGuid(pubkey)));
 
