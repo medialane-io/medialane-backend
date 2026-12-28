@@ -125,8 +125,8 @@ describe.skipIf(!databaseUrl)("session routes read the x-account-session header"
   });
 });
 
-describe.skipIf(!databaseUrl)("confirming the email keeps the person signed in", () => {
-  test("a session issued at sign-up still works after the email is confirmed", async () => {
+describe.skipIf(!databaseUrl)("confirming the email ends earlier sessions", () => {
+  test("a session issued before the email was proven stops working, so whoever typed the address keeps no access", async () => {
     const prisma = (await import("../../db/client.js")).default;
     const users = (await import("./users.js")).default;
     const { authEmail } = await import("./auth-email.js");
@@ -143,7 +143,7 @@ describe.skipIf(!databaseUrl)("confirming the email keeps the person signed in",
 
     const { id } = await prisma.account.create({
       data: {
-        publicId: "confirm-keeps-session",
+        publicId: "confirm-ends-session",
         status: "PENDING",
         identities: { create: [{ scheme: "email", value: "confirm@example.com", appId }] },
       },
@@ -165,7 +165,6 @@ describe.skipIf(!databaseUrl)("confirming the email keeps the person signed in",
     expect(confirmed.status).toBe(200);
 
     const me = await app.request("/users/me", { headers: { "x-account-session": session } });
-    expect(me.status).toBe(200);
-    expect(((await me.json()) as { accountId: string }).accountId).toBe(id);
+    expect(me.status).toBe(401);
   });
 });

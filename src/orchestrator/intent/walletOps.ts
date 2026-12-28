@@ -1,10 +1,9 @@
 import { buildIntent, buildWalletManageCall, swapCallsWithinBounds } from "@medialane/sdk/starknet";
 import { fundConfig } from "./sdkConfig.js";
-import { getQuotes as avnuGetQuotes, quoteToCalls as avnuQuoteToCalls } from "@avnu/avnu-sdk";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { tokenByAddress } from "../../payments/token-value.js";
 import { x402Config } from "../../config/x402.js";
-import { NoSwapRouteError, resolveSwapAmount, resolveSwapToken, swapCallsFor, type SwapDeps } from "../../api/routes/swap.js";
+import { avnu, NoSwapRouteError, resolveSwapAmount, resolveSwapToken, swapCallsFor, type SwapDeps } from "./swap.js";
 import type { IntentCall } from "./fee.js";
 import { IntentRefusal } from "./refusal.js";
 
@@ -33,7 +32,7 @@ export async function buildFundingTransferIntent(body: { owner: string; asset: s
 
 export async function buildSwapIntent(
   body: { taker: string; sellTokenAddress: string; buyTokenAddress: string; sellAmountRaw?: string; buyAmountRaw?: string },
-  deps: SwapDeps = { getQuotes: avnuGetQuotes, quoteToCalls: avnuQuoteToCalls },
+  deps: SwapDeps = avnu,
 ) {
   const sellToken = resolveSwapToken({ address: body.sellTokenAddress });
   const buyToken = resolveSwapToken({ address: body.buyTokenAddress });

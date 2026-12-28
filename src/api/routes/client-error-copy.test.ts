@@ -2,14 +2,15 @@ import { test, expect } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROUTES_DIR = join(import.meta.dir);
+const SRC = join(import.meta.dir, "..", "..");
+const DIRS = ["api/routes", "gas", "remix"].map((dir) => join(SRC, dir));
 
 const EXCEPTION_DERIVED = /\btoErrorMessage\s*\(|\berr\b|\be\.message\b|\.stack\b|\bfailReason\b/;
 
-function routeFiles(dir: string): string[] {
+function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) return routeFiles(full);
+    if (statSync(full).isDirectory()) return sourceFiles(full);
     if (!entry.endsWith(".ts") || entry.includes(".test.")) return [];
     return [full];
   });
@@ -41,13 +42,13 @@ function errorPayloads(source: string): string[] {
   return found;
 }
 
-test("no route returns exception text to the client", () => {
+test("no route, gas or remix code returns exception text to the client", () => {
   const offenders: string[] = [];
-  for (const file of routeFiles(ROUTES_DIR)) {
+  for (const file of DIRS.flatMap(sourceFiles)) {
     const source = readFileSync(file, "utf8");
     for (const payload of errorPayloads(source)) {
       if (EXCEPTION_DERIVED.test(payload)) {
-        offenders.push(`${file.replace(ROUTES_DIR, "routes")}: error: ${payload}`);
+        offenders.push(`${file.replace(SRC, "src")}: error: ${payload}`);
       }
     }
   }

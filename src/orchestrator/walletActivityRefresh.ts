@@ -2,7 +2,7 @@ import type { Chain } from "@prisma/client";
 import prisma from "../db/client.js";
 import { worker } from "./worker.js";
 import { createLogger } from "../utils/logger.js";
-import { STALE_AFTER_MS } from "../api/routes/wallet-activity.js";
+import { STALE_AFTER_MS } from "../walletActivity/freshness.js";
 import type { Loop } from "./schedule.js";
 
 const log = createLogger("orchestrator:wallet-activity-refresh");

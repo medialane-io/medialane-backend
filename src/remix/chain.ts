@@ -1,7 +1,7 @@
-import prisma from "../../db/client.js";
-import { holdsTokenId } from "../../chainRead/index.js";
-import { fetchOrderDetails721, fetchOrderDetails1155 } from "../../chainRead/orderDetails.js";
-import type { RemixLinkDeps } from "./remix-offers.rules.js";
+import prisma from "../db/client.js";
+import { holdsTokenId } from "../chainRead/index.js";
+import { fetchOrderDetails721, fetchOrderDetails1155 } from "../chainRead/orderDetails.js";
+import type { RemixLinkDeps } from "./rules.js";
 
 export const remixLinkDeps: RemixLinkDeps = {
   collectionStandard: async (contract) => {

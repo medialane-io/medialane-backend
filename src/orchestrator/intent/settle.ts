@@ -1,6 +1,6 @@
 import { num } from "starknet";
-import prisma from "../../../db/client.js";
-import { normalizeHash } from "../../../utils/starknet.js";
+import prisma from "../../db/client.js";
+import { normalizeHash } from "../../utils/starknet.js";
 import {
   verifyMarketplaceTx,
   fetchTransactionOwnership,
@@ -10,26 +10,42 @@ import {
   fetchMarketplaceReceiptEvents,
   fetchReceiptEvents,
   isMarketplaceContract,
-} from "../../../utils/txVerifier.js";
-import { getServiceByMarketplaceAddress } from "../../../utils/collection.js";
-import { handleOrderCreated, handleOrderCreated1155 } from "../../../mirror/handlers/orderCreated.js";
-import { handleOrderFulfilled } from "../../../mirror/handlers/orderFulfilled.js";
-import { handleOrderCancelled } from "../../../mirror/handlers/orderCancelled.js";
-import { writeTransfers } from "../../../mirror/handlers/transfer.js";
-import { writeOwnership } from "../../../mirror/handlers/ownership.js";
-import { chainCallAt } from "../../../chainRead/call.js";
-import { ownershipKeys, readOwnership } from "../../../chainRead/ownership.js";
-import { parseEvent, parseEvents } from "../../../mirror/parser.js";
-import type { RawStarknetEvent } from "../../../types/starknet.js";
-import { runTransferFollowups } from "../../../orchestrator/transferFollowup.js";
-import {
-  log,
-  MARKETPLACE_INTENT_TYPES,
-  ORDER_CREATING_INTENT_TYPES,
-  ORDER_CREATED_SELECTOR_HEX,
-  ORDER_FULFILLED_SELECTOR_HEX,
-  isNftTransferEvent,
-} from "./_shared.js";
+} from "../../utils/txVerifier.js";
+import { getServiceByMarketplaceAddress } from "../../utils/collection.js";
+import { handleOrderCreated, handleOrderCreated1155 } from "../../mirror/handlers/orderCreated.js";
+import { handleOrderFulfilled } from "../../mirror/handlers/orderFulfilled.js";
+import { handleOrderCancelled } from "../../mirror/handlers/orderCancelled.js";
+import { writeTransfers } from "../../mirror/handlers/transfer.js";
+import { writeOwnership } from "../../mirror/handlers/ownership.js";
+import { chainCallAt } from "../../chainRead/call.js";
+import { ownershipKeys, readOwnership } from "../../chainRead/ownership.js";
+import { parseEvent, parseEvents } from "../../mirror/parser.js";
+import type { RawStarknetEvent } from "../../types/starknet.js";
+import { runTransferFollowups } from "../transferFollowup.js";
+import type { ParsedTransfer, ParsedTransferBatch, ParsedTransferSingle } from "../../types/marketplace.js";
+import { getTokenByAddress, ORDER_CANCELLED_SELECTOR, ORDER_CREATED_SELECTOR, ORDER_FULFILLED_SELECTOR } from "../../config/constants.js";
+import { createLogger } from "../../utils/logger.js";
+
+const log = createLogger("intent:settle");
+
+export const MARKETPLACE_INTENT_TYPES = new Set(["CREATE_LISTING", "MAKE_OFFER", "FULFILL_ORDER", "CANCEL_ORDER", "COUNTER_OFFER"]);
+
+export const RECEIPT_HYDRATED_INTENT_TYPES = new Set(["MINT"]);
+
+const ORDER_CREATING_INTENT_TYPES = new Set(["CREATE_LISTING", "MAKE_OFFER", "COUNTER_OFFER"]);
+
+const ORDER_CREATED_SELECTOR_HEX = num.toHex(ORDER_CREATED_SELECTOR);
+export const ORDER_FULFILLED_SELECTOR_HEX = num.toHex(ORDER_FULFILLED_SELECTOR);
+export const ORDER_CANCELLED_SELECTOR_HEX = num.toHex(ORDER_CANCELLED_SELECTOR);
+
+function isNftTransferEvent(
+  event: ReturnType<typeof parseEvents>[number]
+): event is ParsedTransfer | ParsedTransferSingle | ParsedTransferBatch {
+  return (
+    (event.type === "Transfer" || event.type === "TransferSingle" || event.type === "TransferBatch") &&
+    !getTokenByAddress(event.contractAddress)
+  );
+}
 
 export async function verifyAndSettle(intentId: string, txHash: string): Promise<void> {
   const intent = await prisma.transactionIntent.findUnique({

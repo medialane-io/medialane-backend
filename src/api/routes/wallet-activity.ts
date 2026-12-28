@@ -6,6 +6,7 @@ import { normalizeAddress } from "../../utils/starknet.js";
 import { walletFromAccountLink, walletFromSignInToken } from "../../auth/walletProof.js";
 import { readSession } from "../../utils/accountSession.js";
 import { worker } from "../../orchestrator/worker.js";
+import { STALE_AFTER_MS } from "../../walletActivity/freshness.js";
 import { chainScope } from "../http/chain.js";
 
 export interface WalletActivityRow {
@@ -25,8 +26,6 @@ export interface WalletActivityRow {
   amountOut: string | null;
   createdAt: Date;
 }
-
-export const STALE_AFTER_MS = 2 * 60 * 1000;
 
 export const MAX_WALLET_ACTIVITY_ROWS = 200;
 

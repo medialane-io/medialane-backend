@@ -1,12 +1,11 @@
 import { getCoordinates, getListableTokens } from "@medialane/sdk";
-import prisma from "../../db/client.js";
-import { callRpc, normalizeAddress } from "../../utils/starknet.js";
-import { verifyAndSettle } from "./intents/settle.js";
-import { createLogger } from "../../utils/logger.js";
+import prisma from "../db/client.js";
+import { callRpc, normalizeAddress } from "../utils/starknet.js";
+import { verifyAndSettle } from "../orchestrator/intent/settle.js";
+import type { IntentCall } from "../orchestrator/intent/fee.js";
+import { createLogger } from "../utils/logger.js";
 
-const log = createLogger("routes:sponsor-intents");
-
-export type IntentCall = { contractAddress: string; entrypoint: string; calldata: string[] };
+const log = createLogger("gas:sponsor-intents");
 
 export interface SponsorIntentRow {
   id: string;

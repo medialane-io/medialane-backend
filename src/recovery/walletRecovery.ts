@@ -4,7 +4,7 @@ import { buildCompleteEscapeOwnerCall, buildTriggerEscapeOwnerCall, computeOwner
 import { accountWallet } from "../utils/account.js";
 import { guardianKey, guardianPubkey } from "../utils/guardianKey.js";
 import { createProvider } from "../utils/starknet.js";
-import { executeOwnSponsoredInvoke } from "../api/routes/paymaster.js";
+import { executeOwnSponsoredInvoke } from "../gas/paymaster.js";
 import { worker } from "../orchestrator/worker.js";
 import { createLogger } from "../utils/logger.js";
 

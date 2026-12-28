@@ -5,7 +5,7 @@ import { createLogger } from "../../../utils/logger.js";
 import type { StoredRun } from "../../../launchpad/run-store.js";
 import type { StepState } from "../../../launchpad/services/step-state.js";
 import type { Call } from "../../../launchpad/services/ip-ticketing/chain.js";
-import { buildSponsoredInvoke } from "../paymaster.js";
+import { buildSponsoredInvoke } from "../../../gas/paymaster.js";
 import { executeBody, assertOwnsWallet, indexParam, walletBody, type RunContext, type RunReceipt } from "./context.js";
 import { confirmStep, executeStep } from "./sponsored-step.js";
 import { validated } from "../../http/validate.js";

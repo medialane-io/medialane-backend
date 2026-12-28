@@ -2,6 +2,7 @@ import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppEnv } from "../../types/hono.js";
+import { Refusal } from "../../utils/refusal.js";
 import { createLogger } from "../../utils/logger.js";
 import { WalletInactiveError, WalletOwnedElsewhereError } from "../../utils/account.js";
 
@@ -28,6 +29,7 @@ export const renderError: ErrorHandler<AppEnv> = (err, c) => {
   if (err instanceof HTTPException) {
     return err.res ?? c.json({ error: err.message }, err.status);
   }
+  if (err instanceof Refusal) return c.json({ error: err.message }, err.status);
   if (err instanceof WalletInactiveError) {
     return c.json({ error: "wallet_inactive", message: "This wallet is no longer active on its account." }, 409);
   }

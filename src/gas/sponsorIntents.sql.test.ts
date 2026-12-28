@@ -8,7 +8,7 @@ describe.skipIf(!databaseUrl)("claiming intents for sponsorship", () => {
   let mod: typeof import("./sponsorIntents.js");
 
   beforeAll(async () => {
-    prisma = (await import("../../db/client.js")).default;
+    prisma = (await import("../db/client.js")).default;
     mod = await import("./sponsorIntents.js");
   });
 
@@ -42,7 +42,7 @@ describe.skipIf(!databaseUrl)("claiming intents for sponsorship", () => {
 
   test("indexed collections, protocol contracts and the user's own wallet are known; anything else isn't", async () => {
     const { getCoordinates } = await import("@medialane/sdk");
-    const { normalizeAddress } = await import("../../utils/starknet.js");
+    const { normalizeAddress } = await import("../utils/starknet.js");
     const indexed = normalizeAddress("STARKNET", "0x0abc0" + Date.now().toString(16));
     const stranger = normalizeAddress("STARKNET", "0x0def0" + Date.now().toString(16));
     const wallet = normalizeAddress("STARKNET", "0x0fee0" + Date.now().toString(16));

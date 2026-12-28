@@ -22,7 +22,7 @@ import {
   productionDataTokenizationGuestDeps,
   type DataTokenizationGuestDeps,
 } from "../../../launchpad/services/data-tokenization/guests.js";
-import { defaultClient, type SponsoredInvokeDeps } from "../paymaster.js";
+import { defaultClient, type SponsoredInvokeDeps } from "../../../gas/paymaster.js";
 
 export type ReceiptStatus = "SUCCEEDED" | "REVERTED" | "PENDING";
 

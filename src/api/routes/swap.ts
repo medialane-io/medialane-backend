@@ -1,56 +1,10 @@
 import { Hono } from "hono";
-import { validateAndParseAddress } from "starknet";
-import { getQuotes as avnuGetQuotes, quoteToCalls as avnuQuoteToCalls } from "@avnu/avnu-sdk";
-import { getTokenBySymbol, stringifyBigInts } from "@medialane/sdk";
-import { createLogger } from "../../utils/logger.js";
+import { stringifyBigInts } from "@medialane/sdk";
+import { avnu, bestQuote, NoSwapRouteError, resolveSwapAmount, resolveSwapToken, swapCallsFor, type SwapDeps } from "../../orchestrator/intent/swap.js";
 import type { AppEnv } from "../../types/hono.js";
+import { createLogger } from "../../utils/logger.js";
 
 const log = createLogger("routes:swap");
-
-const DEFAULT_SLIPPAGE = 0.01;
-
-export interface SwapDeps {
-  getQuotes: typeof avnuGetQuotes;
-  quoteToCalls: typeof avnuQuoteToCalls;
-}
-
-export interface SwapTokenInput {
-  symbol?: string;
-  address?: string;
-}
-
-export function resolveSwapToken(input: SwapTokenInput): { address: string } | null {
-  const hasSymbol = Boolean(input.symbol);
-  const hasAddress = Boolean(input.address);
-  if (hasSymbol === hasAddress) return null;
-
-  if (hasSymbol) {
-    const token = getTokenBySymbol(input.symbol!);
-    return token ? { address: token.address } : null;
-  }
-
-  try {
-    return { address: validateAndParseAddress(input.address!.trim()) };
-  } catch {
-    return null;
-  }
-}
-
-export function resolveSwapAmount(input: {
-  sellAmountRaw?: string;
-  buyAmountRaw?: string;
-}): { sellAmount: bigint } | { buyAmount: bigint } | null {
-  const hasSell = Boolean(input.sellAmountRaw);
-  const hasBuy = Boolean(input.buyAmountRaw);
-  if (hasSell === hasBuy) return null;
-  try {
-    return hasSell
-      ? { sellAmount: BigInt(input.sellAmountRaw!) }
-      : { buyAmount: BigInt(input.buyAmountRaw!) };
-  } catch {
-    return null;
-  }
-}
 
 interface SwapRequestBody {
   sellSymbol?: string;
@@ -71,27 +25,8 @@ function parseSwapRequest(body: SwapRequestBody | null) {
   return { sellToken, buyToken, amount };
 }
 
-export class NoSwapRouteError extends Error {}
-
-export async function swapCallsFor(
-  parsed: { sellToken: { address: string }; buyToken: { address: string }; amount: { sellAmount: bigint } | { buyAmount: bigint } },
-  takerAddress: string,
-  deps: SwapDeps,
-) {
-  const quotes = await deps.getQuotes({
-    sellTokenAddress: parsed.sellToken.address,
-    buyTokenAddress: parsed.buyToken.address,
-    ...parsed.amount,
-    takerAddress,
-  });
-  const quote = quotes[0];
-  if (!quote) throw new NoSwapRouteError("No swap route available for this pair");
-  const built = await deps.quoteToCalls({ quoteId: quote.quoteId, slippage: DEFAULT_SLIPPAGE, takerAddress });
-  return { calls: built.calls, chainId: built.chainId, quote };
-}
-
 export default function swap(
-  deps: SwapDeps = { getQuotes: avnuGetQuotes, quoteToCalls: avnuQuoteToCalls },
+  deps: SwapDeps = avnu,
 ): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
@@ -106,16 +41,9 @@ export default function swap(
     }
 
     try {
-      const quotes = await deps.getQuotes({
-        sellTokenAddress: parsed.sellToken.address,
-        buyTokenAddress: parsed.buyToken.address,
-        ...parsed.amount,
-        takerAddress: body!.takerAddress,
-      });
-      const best = quotes[0];
-      if (!best) return c.json({ error: "No swap route available for this pair" }, 502);
-      return c.json(stringifyBigInts({ quote: best }));
+      return c.json(stringifyBigInts({ quote: await bestQuote(parsed, body!.takerAddress, deps) }));
     } catch (err) {
+      if (err instanceof NoSwapRouteError) return c.json({ error: "No swap route available for this pair" }, 502);
       log.warn({ err }, "swap quote failed");
       return c.json({ error: "Failed to fetch swap quote" }, 502);
     }

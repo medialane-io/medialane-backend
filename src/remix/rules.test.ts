@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { OnChainOrderDetails } from "../../types/marketplace.js";
-import { isParticipant, parseLicensePrice, verifyRemixLink, type RemixLinkDeps } from "./remix-offers.rules.js";
+import type { OnChainOrderDetails } from "../types/marketplace.js";
+import { isParticipant, parseLicensePrice, verifyRemixLink, type RemixLinkDeps } from "./rules.js";
 
 const CREATOR = "0x" + "a".repeat(64);
 const REQUESTER = "0x" + "b".repeat(64);
