@@ -44,7 +44,7 @@ describe("ERC-1155 mint royalty", () => {
   test("a tier mint still refuses a royalty", async () => {
     service = "ip-club";
     const err = await buildMintIntent({ owner: OWNER, recipient: "0x2", collectionContract: COLLECTION, tokenId: "1", amount: "1", royaltyBps: 500 } as never).catch((e) => e);
-    expect(err.message).toContain("CREATE_TIER");
+    expect(err.message).toContain("Set the royalty when creating");
     service = "mip-erc1155";
   });
 });

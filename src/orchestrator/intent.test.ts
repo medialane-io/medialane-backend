@@ -6,15 +6,7 @@ import {
   build1155CancellationTypedData,
 } from "@medialane/sdk/starknet";
 import {
-  buildCreateSponsorshipOfferIntent,
-  buildSetSponsorshipOfferOpenIntent,
-  buildPlaceSponsorshipBidIntent,
-  buildRetractSponsorshipBidIntent,
-  buildAcceptSponsorshipBidIntent,
-  buildCreateSponsorshipProposalIntent,
-  buildWithdrawSponsorshipProposalIntent,
-  buildAcceptSponsorshipProposalIntent,
-  buildRejectSponsorshipProposalIntent,
+  sdkIntent,
 } from "./intent/index.js";
 
 const CHAIN_ID = "SN_MAIN";
@@ -81,8 +73,8 @@ describe("Cross-standard sanity", () => {
 });
 
 describe("Sponsorship intent builders — pure calldata, no signing", () => {
-  test("buildCreateSponsorshipOfferIntent returns one populated create_offer call", async () => {
-    const { calls } = await buildCreateSponsorshipOfferIntent({
+  test("sponsorship-offer returns one populated create_offer call", async () => {
+    const { calls } = await sdkIntent("sponsorship-offer")({
       author: "0x1", nftContract: "0x2", tokenId: "5", minAmount: "1000000",
       duration: 86400, paymentToken: "0x3", licenseTermsUri: "ipfs://x",
       transferable: true, royaltyBps: 250,
@@ -92,8 +84,8 @@ describe("Sponsorship intent builders — pure calldata, no signing", () => {
     expect(calls[0].entrypoint).toBe("create_offer");
   });
 
-  test("buildCreateSponsorshipOfferIntent with specificSponsor still returns one call", async () => {
-    const { calls } = await buildCreateSponsorshipOfferIntent({
+  test("sponsorship-offer with specificSponsor still returns one call", async () => {
+    const { calls } = await sdkIntent("sponsorship-offer")({
       author: "0x1", nftContract: "0x2", tokenId: "5", minAmount: "1000000",
       duration: 86400, paymentToken: "0x3", licenseTermsUri: "ipfs://x",
       transferable: true, royaltyBps: 250, specificSponsor: "0x4",
@@ -101,14 +93,14 @@ describe("Sponsorship intent builders — pure calldata, no signing", () => {
     expect(calls).toHaveLength(1);
   });
 
-  test("buildSetSponsorshipOfferOpenIntent returns one populated set_offer_open call", async () => {
-    const { calls } = await buildSetSponsorshipOfferOpenIntent({ author: "0x1", offerId: "1", open: false });
+  test("sponsorship-offer-open returns one populated set_offer_open call", async () => {
+    const { calls } = await sdkIntent("sponsorship-offer-open")({ author: "0x1", offerId: "1", open: false });
     expect(calls).toHaveLength(1);
     expect(calls[0].entrypoint).toBe("set_offer_open");
   });
 
-  test("buildPlaceSponsorshipBidIntent bundles approve + place_bid", async () => {
-    const { calls } = await buildPlaceSponsorshipBidIntent({
+  test("sponsorship-bid bundles approve + place_bid", async () => {
+    const { calls } = await sdkIntent("sponsorship-bid")({
       sponsor: "0x1", offerId: "1", amount: "1000000", paymentToken: "0x3",
     });
     expect(calls).toHaveLength(2);
@@ -116,20 +108,20 @@ describe("Sponsorship intent builders — pure calldata, no signing", () => {
     expect(calls[1].entrypoint).toBe("place_bid");
   });
 
-  test("buildRetractSponsorshipBidIntent returns one populated retract_bid call", async () => {
-    const { calls } = await buildRetractSponsorshipBidIntent({ sponsor: "0x1", offerId: "1" });
+  test("sponsorship-bid-retract returns one populated retract_bid call", async () => {
+    const { calls } = await sdkIntent("sponsorship-bid-retract")({ sponsor: "0x1", offerId: "1" });
     expect(calls).toHaveLength(1);
     expect(calls[0].entrypoint).toBe("retract_bid");
   });
 
-  test("buildAcceptSponsorshipBidIntent returns exactly one call — no fee bundled", async () => {
-    const { calls } = await buildAcceptSponsorshipBidIntent({ author: "0x1", offerId: "1", sponsor: "0x2" });
+  test("sponsorship-bid-accept returns exactly one call — no fee bundled", async () => {
+    const { calls } = await sdkIntent("sponsorship-bid-accept")({ author: "0x1", offerId: "1", sponsor: "0x2" });
     expect(calls).toHaveLength(1);
     expect(calls[0].entrypoint).toBe("accept_bid");
   });
 
-  test("buildCreateSponsorshipProposalIntent returns one populated propose_sponsorship call", async () => {
-    const { calls } = await buildCreateSponsorshipProposalIntent({
+  test("sponsorship-proposal returns one populated propose_sponsorship call", async () => {
+    const { calls } = await sdkIntent("sponsorship-proposal")({
       proposer: "0x1", nftContract: "0x2", tokenId: "5", amount: "1000000",
       duration: 86400, paymentToken: "0x3", licenseTermsUri: "ipfs://x",
       transferable: true, royaltyBps: 250,
@@ -138,8 +130,8 @@ describe("Sponsorship intent builders — pure calldata, no signing", () => {
     expect(calls[0].entrypoint).toBe("propose_sponsorship");
   });
 
-  test("buildCreateSponsorshipProposalIntent defaults validUntil to 0 when omitted", async () => {
-    const { calls } = await buildCreateSponsorshipProposalIntent({
+  test("sponsorship-proposal defaults validUntil to 0 when omitted", async () => {
+    const { calls } = await sdkIntent("sponsorship-proposal")({
       proposer: "0x1", nftContract: "0x2", tokenId: "5", amount: "1000000",
       duration: 86400, paymentToken: "0x3", licenseTermsUri: "ipfs://x",
       transferable: true, royaltyBps: 250,
@@ -147,20 +139,20 @@ describe("Sponsorship intent builders — pure calldata, no signing", () => {
     expect(calls).toHaveLength(1);
   });
 
-  test("buildWithdrawSponsorshipProposalIntent returns one populated withdraw_proposal call", async () => {
-    const { calls } = await buildWithdrawSponsorshipProposalIntent({ proposer: "0x1", proposalId: "1" });
+  test("sponsorship-proposal-withdraw returns one populated withdraw_proposal call", async () => {
+    const { calls } = await sdkIntent("sponsorship-proposal-withdraw")({ proposer: "0x1", proposalId: "1" });
     expect(calls).toHaveLength(1);
     expect(calls[0].entrypoint).toBe("withdraw_proposal");
   });
 
-  test("buildAcceptSponsorshipProposalIntent returns exactly one call — no fee bundled", async () => {
-    const { calls } = await buildAcceptSponsorshipProposalIntent({ owner: "0x1", proposalId: "1" });
+  test("sponsorship-proposal-accept returns exactly one call — no fee bundled", async () => {
+    const { calls } = await sdkIntent("sponsorship-proposal-accept")({ owner: "0x1", proposalId: "1" });
     expect(calls).toHaveLength(1);
     expect(calls[0].entrypoint).toBe("accept_proposal");
   });
 
-  test("buildRejectSponsorshipProposalIntent returns one populated reject_proposal call", async () => {
-    const { calls } = await buildRejectSponsorshipProposalIntent({ owner: "0x1", proposalId: "1" });
+  test("sponsorship-proposal-reject returns one populated reject_proposal call", async () => {
+    const { calls } = await sdkIntent("sponsorship-proposal-reject")({ owner: "0x1", proposalId: "1" });
     expect(calls).toHaveLength(1);
     expect(calls[0].entrypoint).toBe("reject_proposal");
   });

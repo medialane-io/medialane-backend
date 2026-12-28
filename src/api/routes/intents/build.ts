@@ -11,27 +11,8 @@ import {
   buildMintIntent,
   buildCreateCollectionIntent,
   buildCreateTierIntent,
-  buildCreateCoinIntent,
-  buildLaunchCoinIntent,
   buildCounterOfferIntent,
-  buildCreateSponsorshipOfferIntent,
-  buildSetSponsorshipOfferOpenIntent,
-  buildPlaceSponsorshipBidIntent,
-  buildRetractSponsorshipBidIntent,
-  buildAcceptSponsorshipBidIntent,
-  buildCreateSponsorshipProposalIntent,
-  buildWithdrawSponsorshipProposalIntent,
-  buildAcceptSponsorshipProposalIntent,
-  buildRejectSponsorshipProposalIntent,
-  buildTransferTokenIntent,
-  buildTransferNftIntent,
-  buildArchiveNftIntent,
-  buildTransferCollectionOwnershipIntent,
-  buildCommentIntent,
-  buildGenesisMintIntent,
-  buildPopClaimIntent,
-  buildPopBurnIntent,
-  buildDropClaimIntent,
+  sdkIntent,
   buildDropManageIntent,
   buildPopManageIntent,
   buildWalletManageIntent,
@@ -42,7 +23,7 @@ import { normalizeAddress } from "../../../utils/starknet.js";
 import { callerApp } from "../../../utils/caller.js";
 import type { IntentBuildContext } from "../../../orchestrator/intent/fee.js";
 import { IntentMismatch, assertMatchesClientBuild } from "../../../orchestrator/intent/clientBuilt.js";
-import { IntentRefusal } from "../../../orchestrator/intent/refusal.js";
+import { refusalReason } from "../../../orchestrator/intent/refusal.js";
 import type { AppEnv } from "../../../types/hono.js";
 import { starknet } from "@medialane/sdk/contract";
 import { log, TTL_HOURS, normalizeCheckoutItems } from "./_shared.js";
@@ -108,6 +89,9 @@ interface IntentRouteConfig<T> {
   requiresSignature: boolean;
 
   orderHashField?: keyof T & string;
+
+  /** What the indexer reads back later, for intents that sign nothing. */
+  details?: (body: T) => PrismaTypes.InputJsonObject;
 }
 
 function registerIntentRoute<T>(
@@ -140,7 +124,7 @@ function registerIntentRoute<T>(
           type: cfg.type,
           requester,
           accountId: c.get("account").id,
-          typedData: (cfg.requiresSignature ? built.typedData : {}) as unknown as PrismaTypes.InputJsonValue,
+          typedData: (cfg.requiresSignature ? built.typedData : (cfg.details?.(parsed) ?? {})) as unknown as PrismaTypes.InputJsonValue,
           calls: built.calls as PrismaTypes.InputJsonValue,
           ...(cfg.requiresSignature ? {} : { status: "SIGNED" as const }),
           ...(cfg.orderHashField ? { orderHash: parsed[cfg.orderHashField] as unknown as string } : {}),
@@ -157,8 +141,8 @@ function registerIntentRoute<T>(
         201
       );
     } catch (err: unknown) {
-      const refusal = err instanceof IntentRefusal ? err : null;
-      if (refusal) return c.json({ error: refusal.reason }, 400);
+      const refusal = refusalReason(err);
+      if (refusal) return c.json({ error: refusal }, 400);
       if (err instanceof IntentMismatch) return c.json(INTENT_MISMATCH, 422);
       log.error({ err }, `Failed to build ${cfg.path.slice(1)} intent`);
       return c.json({ error: "We could not prepare that transaction. Please try again." }, 500);
@@ -167,15 +151,15 @@ function registerIntentRoute<T>(
 }
 
 export function registerBuildRoutes(intents: Hono<AppEnv>): void {
-  registerIntentRoute(intents, { path: "/transfer-token", schema: transferTokenSchema, type: "TRANSFER_TOKEN", requesterField: "owner", build: buildTransferTokenIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/transfer-nft", schema: transferNftSchema, type: "TRANSFER_NFT", requesterField: "owner", build: buildTransferNftIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/archive-nft", schema: archiveNftSchema, type: "ARCHIVE_NFT", requesterField: "owner", build: buildArchiveNftIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/transfer-collection-ownership", schema: transferCollectionOwnershipSchema, type: "TRANSFER_COLLECTION_OWNERSHIP", requesterField: "owner", build: buildTransferCollectionOwnershipIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/comment", schema: commentSchema, type: "ADD_COMMENT", requesterField: "author", build: buildCommentIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/genesis-mint", schema: genesisMintSchema, type: "GENESIS_MINT", requesterField: "owner", build: buildGenesisMintIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/pop-claim", schema: popClaimSchema, type: "POP_CLAIM", requesterField: "claimer", build: buildPopClaimIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/pop-burn", schema: popBurnSchema, type: "POP_BURN", requesterField: "owner", build: buildPopBurnIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/drop-claim", schema: dropClaimSchema, type: "DROP_CLAIM", requesterField: "claimer", build: (body, ctx) => buildDropClaimIntent(body, ctx), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/transfer-token", schema: transferTokenSchema, type: "TRANSFER_TOKEN", requesterField: "owner", build: sdkIntent("transfer-token"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/transfer-nft", schema: transferNftSchema, type: "TRANSFER_NFT", requesterField: "owner", build: sdkIntent("transfer-nft"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/archive-nft", schema: archiveNftSchema, type: "ARCHIVE_NFT", requesterField: "owner", build: sdkIntent("archive-nft"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/transfer-collection-ownership", schema: transferCollectionOwnershipSchema, type: "TRANSFER_COLLECTION_OWNERSHIP", requesterField: "owner", build: sdkIntent("transfer-collection-ownership"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/comment", schema: commentSchema, type: "ADD_COMMENT", requesterField: "author", build: sdkIntent("comment"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/genesis-mint", schema: genesisMintSchema, type: "GENESIS_MINT", requesterField: "owner", build: sdkIntent("genesis-mint"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/pop-claim", schema: popClaimSchema, type: "POP_CLAIM", requesterField: "claimer", build: sdkIntent("pop-claim"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/pop-burn", schema: popBurnSchema, type: "POP_BURN", requesterField: "owner", build: sdkIntent("pop-burn"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/drop-claim", schema: dropClaimSchema, type: "DROP_CLAIM", requesterField: "claimer", build: sdkIntent("drop-claim"), requiresSignature: false });
   registerIntentRoute(intents, { path: "/drop-manage", schema: dropManageSchema, type: "DROP_MANAGE", requesterField: "owner", build: (body) => buildDropManageIntent(body), requiresSignature: false });
   registerIntentRoute(intents, { path: "/pop-manage", schema: popManageSchema, type: "POP_MANAGE", requesterField: "owner", build: buildPopManageIntent, requiresSignature: false });
   registerIntentRoute(intents, { path: "/wallet-manage", schema: walletManageSchema, type: "WALLET_MANAGE", requesterField: "owner", build: buildWalletManageIntent, requiresSignature: false });
@@ -233,7 +217,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: createCoinSchema,
     type: "CREATE_COIN",
     requesterField: "owner",
-    build: buildCreateCoinIntent,
+    build: sdkIntent("create-coin"),
     requiresSignature: false,
   });
 
@@ -242,7 +226,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: launchCoinSchema,
     type: "LAUNCH_COIN",
     requesterField: "owner",
-    build: buildLaunchCoinIntent,
+    build: sdkIntent("launch-coin"),
     requiresSignature: false,
   });
 
@@ -251,7 +235,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipOfferSchema,
     type: "CREATE_SPONSORSHIP_OFFER",
     requesterField: "author",
-    build: buildCreateSponsorshipOfferIntent,
+    build: sdkIntent("sponsorship-offer"),
     requiresSignature: false,
   });
 
@@ -260,7 +244,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipOfferOpenSchema,
     type: "SET_SPONSORSHIP_OFFER_OPEN",
     requesterField: "author",
-    build: buildSetSponsorshipOfferOpenIntent,
+    build: sdkIntent("sponsorship-offer-open"),
     requiresSignature: false,
   });
 
@@ -269,7 +253,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidSchema,
     type: "PLACE_SPONSORSHIP_BID",
     requesterField: "sponsor",
-    build: buildPlaceSponsorshipBidIntent,
+    build: sdkIntent("sponsorship-bid"),
     requiresSignature: false,
   });
 
@@ -278,7 +262,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidRetractSchema,
     type: "RETRACT_SPONSORSHIP_BID",
     requesterField: "sponsor",
-    build: buildRetractSponsorshipBidIntent,
+    build: sdkIntent("sponsorship-bid-retract"),
     requiresSignature: false,
   });
 
@@ -287,7 +271,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidAcceptSchema,
     type: "ACCEPT_SPONSORSHIP_BID",
     requesterField: "author",
-    build: buildAcceptSponsorshipBidIntent,
+    build: sdkIntent("sponsorship-bid-accept"),
     requiresSignature: false,
   });
 
@@ -296,7 +280,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalSchema,
     type: "CREATE_SPONSORSHIP_PROPOSAL",
     requesterField: "proposer",
-    build: buildCreateSponsorshipProposalIntent,
+    build: sdkIntent("sponsorship-proposal"),
     requiresSignature: false,
   });
 
@@ -305,7 +289,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalWithdrawSchema,
     type: "WITHDRAW_SPONSORSHIP_PROPOSAL",
     requesterField: "proposer",
-    build: buildWithdrawSponsorshipProposalIntent,
+    build: sdkIntent("sponsorship-proposal-withdraw"),
     requiresSignature: false,
   });
 
@@ -314,7 +298,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalAcceptSchema,
     type: "ACCEPT_SPONSORSHIP_PROPOSAL",
     requesterField: "owner",
-    build: buildAcceptSponsorshipProposalIntent,
+    build: sdkIntent("sponsorship-proposal-accept"),
     requiresSignature: false,
   });
 
@@ -323,7 +307,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalRejectSchema,
     type: "REJECT_SPONSORSHIP_PROPOSAL",
     requesterField: "owner",
-    build: buildRejectSponsorshipProposalIntent,
+    build: sdkIntent("sponsorship-proposal-reject"),
     requiresSignature: false,
   });
 
@@ -406,49 +390,27 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
       if (err instanceof CounterAlreadyExists) {
         return c.json({ error: "A counter-offer already exists for this order" }, 400);
       }
-      const refusal = err instanceof IntentRefusal ? err : null;
-      if (refusal) return c.json({ error: refusal.reason }, 400);
+      const refusal = refusalReason(err);
+      if (refusal) return c.json({ error: refusal }, 400);
       if (err instanceof IntentMismatch) return c.json(INTENT_MISMATCH, 422);
       log.error({ err }, "Failed to build counter-offer intent");
       return c.json({ error: "We could not prepare that counter-offer. Please try again." }, 500);
     }
   });
 
-  intents.post("/create-collection", validated("json", createCollectionSchema), async (c) => {
-    const parsed = c.req.valid("json");
-
-    try {
-      const { calls } = await buildCreateCollectionIntent({
-        ...parsed,
-        description: parsed.description,
-        image: parsed.image,
-      });
-      const ttl = expiresAt();
-
-      const intent = await prisma.transactionIntent.create({
-        data: {
-          type: "CREATE_COLLECTION",
-          requester: normalizeAddress("STARKNET", parsed.owner),
-          accountId: c.get("account").id,
-          typedData: {
-            name: parsed.name,
-            description: parsed.description ?? null,
-            image: parsed.image ?? null,
-            owner: normalizeAddress("STARKNET", parsed.owner),
-          },
-          calls: calls as PrismaTypes.InputJsonValue,
-          status: "SIGNED",
-          expiresAt: ttl,
-        },
-      });
-
-      return c.json({ data: { id: intent.id, requiresSignature: false, calls, expiresAt: ttl } }, 201);
-    } catch (err: unknown) {
-      const refusal = err instanceof IntentRefusal ? err : null;
-      if (refusal) return c.json({ error: refusal.reason }, 400);
-      log.error({ err }, "Failed to build create-collection intent");
-      return c.json({ error: "We could not prepare that collection. Please try again." }, 500);
-    }
+  registerIntentRoute(intents, {
+    path: "/create-collection",
+    schema: createCollectionSchema,
+    type: "CREATE_COLLECTION",
+    requesterField: "owner",
+    build: buildCreateCollectionIntent,
+    requiresSignature: false,
+    details: (body) => ({
+      name: body.name,
+      description: body.description ?? null,
+      image: body.image ?? null,
+      owner: normalizeAddress("STARKNET", body.owner),
+    }),
   });
 
   intents.post("/checkout", validated("json", checkoutBodySchema), async (c) => {
@@ -488,8 +450,8 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
           return { ok: true, orderHash, calls };
         } catch (err) {
           if (err instanceof IntentMismatch) return { ok: false, orderHash, error: INTENT_MISMATCH.error, mismatch: true };
-          const refusal = err instanceof IntentRefusal ? err : null;
-          if (refusal) return { ok: false, orderHash, error: refusal.reason };
+          const refusal = refusalReason(err);
+          if (refusal) return { ok: false, orderHash, error: refusal };
           log.error({ err, orderHash }, "Failed to build fulfill intent");
           return {
             ok: false,

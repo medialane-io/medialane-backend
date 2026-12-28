@@ -2,7 +2,7 @@ import { z } from "zod";
 import { publicReport } from "../../../launchpad/present.js";
 import { createLogger } from "../../../utils/logger.js";
 import { normalizeAddress } from "../../../utils/starknet.js";
-import { encodeByteArray } from "../../../orchestrator/intent/shared.js";
+import { encodeByteArray } from "@medialane/sdk/starknet";
 import { COLLECTION_CREATED_SELECTOR } from "../../../config/constants.js";
 import { decodeCollectionCreatedEvent } from "../../../mirror/handlers/collectionCreated.js";
 import type { StoredRun } from "../../../launchpad/run-store.js";

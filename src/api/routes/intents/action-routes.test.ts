@@ -5,6 +5,7 @@ mock.module("../../../utils/recipientWallets.js", () => ({
 }));
 import { Hono } from "hono";
 import { registerBuildRoutes } from "./build.js";
+import { sdkIntent } from "../../../orchestrator/intent/sdkIntent.js";
 import type { AppEnv } from "../../../types/hono.js";
 
 const ME = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -94,6 +95,18 @@ describe("action intent routes", () => {
       terms: { startTime: 0, endTime: 0, price: "0", paymentToken: ME, maxPerWallet: "0" },
     }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "baseUri is required for a drop" });
+    expect(await res.json()).toEqual({ error: "baseUri is required" });
+  });
+});
+
+describe("a sponsorship request that carries the app's own build", () => {
+  const TOKEN = "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d";
+  const bid = { sponsor: ME, offerId: "7", amount: "1000000", paymentToken: TOKEN };
+
+  test("is refused when the two transactions differ", async () => {
+    const { calls } = await sdkIntent("sponsorship-bid")({ ...bid, amount: "9000000" });
+    const res = await app().request("/sponsorship-bid", post({ ...bid, built: { calls } }));
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: "The submitted build does not match the request", code: "intent_mismatch" });
   });
 });

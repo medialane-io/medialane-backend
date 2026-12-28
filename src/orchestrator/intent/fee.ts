@@ -1,5 +1,5 @@
 import { resolveFeeConfig, type ResolvedFeeConfig } from "@medialane/sdk";
-import { buildFeeCall, feeBps, type FeeSurface } from "@medialane/sdk/starknet";
+import { feeBps } from "@medialane/sdk/starknet";
 import { x402Config } from "../../config/x402.js";
 
 export type IntentCall = { contractAddress: string; entrypoint: string; calldata: string[] };
@@ -23,17 +23,4 @@ export function appFeeConfig(appId: string, cfg: ResolvedFeeConfig = platformFee
 
 export function dropFeeBps(appId: string, cfg: ResolvedFeeConfig = platformFeeConfig): number {
   return feeApplies(appId, cfg) ? feeBps("launchpad", cfg) : 0;
-}
-
-export function platformFeeCalls(
-  appId: string,
-  surface: FeeSurface,
-  token: string,
-  grossAmount: bigint,
-  cfg: ResolvedFeeConfig = platformFeeConfig,
-): IntentCall[] {
-  if (!feeApplies(appId, cfg)) return [];
-  const call = buildFeeCall({ surface, token, grossAmount }, cfg);
-  if (!call) return [];
-  return [{ contractAddress: call.contractAddress, entrypoint: call.entrypoint, calldata: (call.calldata as string[]).map(String) }];
 }

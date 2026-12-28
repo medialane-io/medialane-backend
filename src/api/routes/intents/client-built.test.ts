@@ -72,7 +72,7 @@ const onchain = () => ({
   endTime: stored.endTime,
   status: "active",
 });
-mock.module("../../../mirror/handlers/orderCreated.js", () => ({
+mock.module("../../../chainRead/orderDetails.js", () => ({
   fetchOrderDetails721: async () => onchain(),
   fetchOrderDetails1155: async () => ({ ...onchain(), remainingAmount: "10" }),
 }));

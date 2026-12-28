@@ -1,0 +1,870 @@
+{
+  "totalEditions": "1020847100762815390390123822295304634367",
+  "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "cases": {
+    "collection": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0225c3ae09506b8d97adc39649ca740dad5aac195b7f5f0441cc1852947acaea",
+          "entrypoint": "create_collection",
+          "calldata": [
+            "0",
+            "0x4e656f6e205469646573",
+            "10",
+            "0",
+            "0x4e454f4e",
+            "4",
+            "2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "11"
+          ]
+        }
+      ]
+    },
+    "collectionOddText": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Colección ✓ ññññññññññññññññññññññññññññññññññññññññ",
+        "symbol": "日本",
+        "baseUri": "Café — açaí ✓ 日本 ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0225c3ae09506b8d97adc39649ca740dad5aac195b7f5f0441cc1852947acaea",
+          "entrypoint": "create_collection",
+          "calldata": [
+            "3",
+            "0x436f6c65636369c3b36e20e29c9320c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1",
+            "0xc3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3",
+            "0xb1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1",
+            "0xc3b1",
+            "2",
+            "0",
+            "0xe697a5e69cac",
+            "6",
+            "3",
+            "0x436166c3a920e280942061c3a761c3ad20e29c9320e697a5e69cac20697066",
+            "0x733a2f2f62616679626569676479727a74357366703775646d376875373675",
+            "0x68377932366e6633656675796c71616266336f636c67747179353566627a64",
+            "0x692f312e6a736f6e",
+            "8"
+          ]
+        }
+      ]
+    },
+    "collectionOwnContract": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "create_collection",
+          "calldata": [
+            "0",
+            "0x4e656f6e205469646573",
+            "10",
+            "0",
+            "0x4e454f4e",
+            "4",
+            "2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "11"
+          ]
+        }
+      ]
+    },
+    "collectionData": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "data-tokenization-erc721"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x07421b4442f7f2052c65408fb3561484154cf8175a0bbb41e3cd38d9087af6d2",
+          "entrypoint": "create_collection",
+          "calldata": [
+            "0",
+            "0x4e656f6e205469646573",
+            "10",
+            "0",
+            "0x4e454f4e",
+            "4",
+            "2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "11"
+          ]
+        }
+      ]
+    },
+    "editions": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "mip-erc1155"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x015368976d46fae5bfa1c58600f641d5aa5dbbf53ebc6b78aa3922194aad3551",
+          "entrypoint": "deploy_collection",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "editionsOddText": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Colección ✓ ññññññññññññññññññññññññññññññññññññññññ",
+        "symbol": "NEON",
+        "baseUri": "Café — açaí ✓ 日本 ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "mip-erc1155"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x015368976d46fae5bfa1c58600f641d5aa5dbbf53ebc6b78aa3922194aad3551",
+          "entrypoint": "deploy_collection",
+          "calldata": [
+            "0x3",
+            "0x436f6c65636369c3b36e20e29c9320c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1",
+            "0xc3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3",
+            "0xb1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1c3b1",
+            "0xc3b1",
+            "0x2",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x3",
+            "0x436166c3a920e280942061c3a761c3ad20e29c9320e697a5e69cac20697066",
+            "0x733a2f2f62616679626569676479727a74357366703775646d376875373675",
+            "0x68377932366e6633656675796c71616266336f636c67747179353566627a64",
+            "0x692f312e6a736f6e",
+            "0x8"
+          ]
+        }
+      ]
+    },
+    "tickets": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "ip-tickets"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0767bf5b57e1f812463159b5ed683183e1b0c3f942b74871b5c6cd6a93c15e99",
+          "entrypoint": "deploy_collection",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "ticketing": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "ip-ticketing"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0767bf5b57e1f812463159b5ed683183e1b0c3f942b74871b5c6cd6a93c15e99",
+          "entrypoint": "deploy_collection",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "club": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "ip-club"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x06a0b0be16d70c78f2e18119dbf90e5911cbfd5d8d484bc555dc61d96f56a2b9",
+          "entrypoint": "deploy_collection",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "pop": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "pop-protocol"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x06af6ffdde310991a40570716dc3681acc7effc610aeb548ea0baa02d4208d5f",
+          "entrypoint": "create_collection",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb",
+            "0"
+          ]
+        }
+      ]
+    },
+    "popDeadline": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "pop-protocol",
+        "claimEndTimestamp": 1900000000
+      },
+      "calls": [
+        {
+          "contractAddress": "0x06af6ffdde310991a40570716dc3681acc7effc610aeb548ea0baa02d4208d5f",
+          "entrypoint": "create_collection",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb",
+            "1900000000"
+          ]
+        }
+      ]
+    },
+    "drop": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "drop-collection",
+        "maxSupply": "500",
+        "terms": {
+          "startTime": 1800000000,
+          "endTime": 1900000000,
+          "price": "5000000",
+          "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "maxPerWallet": "5"
+        }
+      },
+      "calls": [
+        {
+          "contractAddress": "0x049cae891b9195277e018ae99765a3b0e5f6b0f6a1807c5db789342bccc0e130",
+          "entrypoint": "create_drop",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb",
+            "500",
+            "0",
+            "1800000000",
+            "1900000000",
+            "5000000",
+            "0",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "5",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "dropAllowlist": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "drop-collection",
+        "maxSupply": "1606938044258990275541962092341162602522202993782792958758165",
+        "terms": {
+          "startTime": 1800000000,
+          "endTime": 1900000000,
+          "price": "5000000",
+          "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "maxPerWallet": "5"
+        },
+        "allowlistRoot": "0xabc"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x049cae891b9195277e018ae99765a3b0e5f6b0f6a1807c5db789342bccc0e130",
+          "entrypoint": "create_drop",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb",
+            "123456789",
+            "4722366482869645213696",
+            "1800000000",
+            "1900000000",
+            "5000000",
+            "0",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "5",
+            "0",
+            "2748"
+          ]
+        }
+      ]
+    },
+    "dropFree": {
+      "kind": "create-collection",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "baseUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "drop-collection",
+        "maxSupply": "10",
+        "terms": {
+          "startTime": 0,
+          "endTime": 0,
+          "price": "0",
+          "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "maxPerWallet": "5"
+        }
+      },
+      "calls": [
+        {
+          "contractAddress": "0x049cae891b9195277e018ae99765a3b0e5f6b0f6a1807c5db789342bccc0e130",
+          "entrypoint": "create_drop",
+          "calldata": [
+            "0x0",
+            "0x4e656f6e205469646573",
+            "0xa",
+            "0x0",
+            "0x4e454f4e",
+            "0x4",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb",
+            "10",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "5",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "mintSingle": {
+      "kind": "mint",
+      "service": "mip-erc721",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionId": "24",
+        "tokenUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "royaltyBps": 750
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0225c3ae09506b8d97adc39649ca740dad5aac195b7f5f0441cc1852947acaea",
+          "entrypoint": "mint",
+          "calldata": [
+            "24",
+            "0",
+            "0x0999999999999999999999999999999999999999999999999999999999999999",
+            "2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "11",
+            "750"
+          ]
+        }
+      ]
+    },
+    "mintSingleNoRoyalty": {
+      "kind": "mint",
+      "service": "mip-erc721",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionId": "1606938044258990275541962092341162602522202993782792958758165",
+        "tokenUri": "Café — açaí ✓ 日本 ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0225c3ae09506b8d97adc39649ca740dad5aac195b7f5f0441cc1852947acaea",
+          "entrypoint": "mint",
+          "calldata": [
+            "123456789",
+            "4722366482869645213696",
+            "0x0999999999999999999999999999999999999999999999999999999999999999",
+            "3",
+            "0x436166c3a920e280942061c3a761c3ad20e29c9320e697a5e69cac20697066",
+            "0x733a2f2f62616679626569676479727a74357366703775646d376875373675",
+            "0x68377932366e6633656675796c71616266336f636c67747179353566627a64",
+            "0x692f312e6a736f6e",
+            "8",
+            "0"
+          ]
+        }
+      ]
+    },
+    "mintSingleOwnContract": {
+      "kind": "mint",
+      "service": "data-tokenization-erc721",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionId": "3",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "mint",
+          "calldata": [
+            "3",
+            "0",
+            "0x0999999999999999999999999999999999999999999999999999999999999999",
+            "2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "11",
+            "0"
+          ]
+        }
+      ]
+    },
+    "mintSingleUnknownContract": {
+      "kind": "mint",
+      "service": null,
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionId": "3",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "mint",
+          "calldata": [
+            "3",
+            "0",
+            "0x0999999999999999999999999999999999999999999999999999999999999999",
+            "2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "11",
+            "0"
+          ]
+        }
+      ]
+    },
+    "mintEdition": {
+      "kind": "mint",
+      "service": "mip-erc1155",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "value": "25"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "mint_edition",
+          "calldata": [
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "25",
+            "0",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "mintEditionRoyalty": {
+      "kind": "mint",
+      "service": "mip-erc1155",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenUri": "Café — açaí ✓ 日本 ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "value": "1606938044258990275541962092341162602522202993782792958758165",
+        "royaltyBps": 500
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "mint_edition",
+          "calldata": [
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "123456789",
+            "4722366482869645213696",
+            "0x3",
+            "0x436166c3a920e280942061c3a761c3ad20e29c9320e697a5e69cac20697066",
+            "0x733a2f2f62616679626569676479727a74357366703775646d376875373675",
+            "0x68377932366e6633656675796c71616266336f636c67747179353566627a64",
+            "0x692f312e6a736f6e",
+            "0x8"
+          ]
+        },
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "set_token_royalty",
+          "calldata": [
+            "0",
+            "3",
+            "514631507721405306298073637848375664226723355710112857507800679889911926255",
+            "500"
+          ]
+        }
+      ]
+    },
+    "mintTicket": {
+      "kind": "mint",
+      "service": "ip-tickets",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "2",
+        "amount": "250"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "mint",
+          "calldata": [
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "2",
+            "0",
+            "250",
+            "0"
+          ]
+        }
+      ]
+    },
+    "mintTicketing": {
+      "kind": "mint",
+      "service": "ip-ticketing",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "2",
+        "amount": "1"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "mint",
+          "calldata": [
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "2",
+            "0",
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    "mintMembership": {
+      "kind": "mint",
+      "service": "ip-club",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "1606938044258990275541962092341162602522202993782792958758165",
+        "amount": "1606938044258990275541962092341162602522202993782792958758165"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "mint",
+          "calldata": [
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "123456789",
+            "4722366482869645213696",
+            "123456789",
+            "4722366482869645213696"
+          ]
+        }
+      ]
+    },
+    "mintPop": {
+      "kind": "mint",
+      "service": "pop-protocol",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collectionContract": "0x0222222222222222222222222222222222222222222222222222222222222222"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "issue",
+          "calldata": [
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "0x0",
+            "0x0",
+            "0x0"
+          ]
+        }
+      ]
+    },
+    "tierTicket": {
+      "kind": "create-tier",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "maxSupply": "250",
+        "royaltyBps": 500,
+        "metadataUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "ip-tickets"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "create_ticket",
+          "calldata": [
+            "250",
+            "0",
+            "1",
+            "1",
+            "500",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "tierTicketWindow": {
+      "kind": "create-tier",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "maxSupply": "1606938044258990275541962092341162602522202993782792958758165",
+        "royaltyBps": 500,
+        "metadataUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "ip-ticketing",
+        "startTime": 1800000000,
+        "endTime": 1900000000
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "create_ticket",
+          "calldata": [
+            "123456789",
+            "4722366482869645213696",
+            "0",
+            "1800000000",
+            "0",
+            "1900000000",
+            "500",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "tierClub": {
+      "kind": "create-tier",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "maxSupply": "250",
+        "royaltyBps": 0,
+        "metadataUri": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "ip-club"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "create_membership",
+          "calldata": [
+            "250",
+            "0",
+            "1",
+            "1",
+            "0",
+            "0x2",
+            "0x697066733a2f2f62616679626569676479727a74357366703775646d376875",
+            "0x37367568377932366e6633656675796c71616266336f636c67747179353566",
+            "0x627a64692f312e6a736f6e",
+            "0xb"
+          ]
+        }
+      ]
+    },
+    "tierClubStartOnly": {
+      "kind": "create-tier",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "maxSupply": "250",
+        "royaltyBps": 500,
+        "metadataUri": "Café — açaí ✓ 日本 ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json",
+        "service": "ip-club",
+        "startTime": 0
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "create_membership",
+          "calldata": [
+            "250",
+            "0",
+            "0",
+            "0",
+            "1",
+            "500",
+            "0x3",
+            "0x436166c3a920e280942061c3a761c3ad20e29c9320e697a5e69cac20697066",
+            "0x733a2f2f62616679626569676479727a74357366703775646d376875373675",
+            "0x68377932366e6633656675796c71616266336f636c67747179353566627a64",
+            "0x692f312e6a736f6e",
+            "0x8"
+          ]
+        }
+      ]
+    }
+  }
+}

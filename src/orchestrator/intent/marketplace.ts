@@ -6,21 +6,18 @@ import {
   type CancelIntentParams,
   type CounterOfferIntentParams,
   type FulfillInputs,
-  type IntentOrder,
-  type IntentReaders,
   type ListingIntentParams,
   type OfferIntentParams,
 } from "@medialane/sdk/starknet";
 import { appFeeConfig, type IntentBuildContext } from "./fee.js";
 import { sdkConfig } from "./sdkConfig.js";
+import { chainReaders, openOrder, ORDER_UNAVAILABLE, toIntentOrder } from "./readers.js";
 import type { FulfillOrderIntentBody } from "../../types/intents.js";
-import prisma from "../../db/client.js";
 import { readOwnership } from "../../chainRead/ownership.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { IntentRefusal } from "./refusal.js";
-import { fetchOrderDetails721, fetchOrderDetails1155 } from "../../mirror/handlers/orderCreated.js";
 import type { OnChainOrderDetails } from "../../types/marketplace.js";
-import { fetchCounter, fetchCounter1155, fetchRoyaltyMaxBps, generateSalt } from "./shared.js";
+import { generateSalt } from "./shared.js";
 
 
 type OrderTimingRequest = { salt?: string; startTime?: number };
@@ -28,53 +25,7 @@ type ListingIntentRequest = Omit<ListingIntentParams, "salt" | "startTime"> & Or
 type OfferIntentRequest = Omit<OfferIntentParams, "salt" | "startTime"> & OrderTimingRequest;
 type CounterOfferIntentRequest = Omit<CounterOfferIntentParams, "salt" | "startTime"> & OrderTimingRequest;
 
-const ORDER_UNAVAILABLE = "This order is no longer available.";
 const ORDER_LACKS_QUANTITY = "This order has fewer items left than requested.";
-
-async function chainOrder(orderHash: string): Promise<OnChainOrderDetails | null> {
-  const row = await prisma.order.findUnique({
-    where: { chain_orderHash: { chain: "STARKNET", orderHash } },
-    select: { offerItemType: true, considerationItemType: true },
-  });
-  if (!row) return null;
-  const is1155 = row.offerItemType === "ERC1155" || row.considerationItemType === "ERC1155";
-  return is1155 ? fetchOrderDetails1155(orderHash) : fetchOrderDetails721(orderHash);
-}
-
-async function openOrder(orderHash: string): Promise<OnChainOrderDetails | null> {
-  const order = await chainOrder(orderHash);
-  if (order && order.status !== "active") throw new IntentRefusal(ORDER_UNAVAILABLE);
-  return order;
-}
-
-function toIntentOrder(order: OnChainOrderDetails): IntentOrder {
-  return {
-    offer: {
-      itemType: order.offerItemType,
-      token: order.offerToken,
-      identifier: order.offerIdentifier,
-      startAmount: order.offerAmount,
-      endAmount: order.offerAmount,
-    },
-    consideration: {
-      itemType: order.considerationItemType,
-      token: order.considerationToken,
-      identifier: order.considerationIdentifier,
-      startAmount: order.considerationAmount,
-      endAmount: order.considerationAmount,
-      recipient: order.considerationRecipient,
-    },
-  };
-}
-
-export const orderReaders: IntentReaders = {
-  counterOf: (offerer, standard) => (standard === "ERC1155" ? fetchCounter1155(offerer) : fetchCounter(offerer)),
-  royaltyCapOf: fetchRoyaltyMaxBps,
-  async orderOf(orderHash) {
-    const order = await openOrder(orderHash);
-    return order && toIntentOrder(order);
-  },
-};
 
 export function withOrderTiming<P extends OrderTimingRequest>(request: P): P & { salt: string; startTime: number } {
   const now = Math.floor(Date.now() / 1000);
@@ -89,12 +40,12 @@ const SELLER_LACKS_QUANTITY = "The seller no longer has enough of this item to c
 
 export async function buildCreateListingIntent(body: ListingIntentRequest) {
   const params = withOrderTiming(body);
-  return buildIntent("listing", params, await resolveIntentInputs("listing", params, orderReaders), sdkConfig);
+  return buildIntent("listing", params, await resolveIntentInputs("listing", params, chainReaders), sdkConfig);
 }
 
 export async function buildMakeOfferIntent(body: OfferIntentRequest) {
   const params = withOrderTiming(body);
-  return buildIntent("offer", params, await resolveIntentInputs("offer", params, orderReaders), sdkConfig);
+  return buildIntent("offer", params, await resolveIntentInputs("offer", params, chainReaders), sdkConfig);
 }
 
 const isNft = (itemType: string) => itemType === "ERC721" || itemType === "ERC1155";
@@ -102,7 +53,7 @@ const isNft = (itemType: string) => itemType === "ERC721" || itemType === "ERC11
 export async function buildFulfillOrderIntent(body: FulfillOrderIntentBody, ctx: IntentBuildContext = { appId: "" }) {
   const order = await openOrder(body.orderHash);
   if (!order) throw new IntentRefusal(ORDER_UNAVAILABLE);
-  const readers = { ...orderReaders, orderOf: async () => toIntentOrder(order) };
+  const readers = { ...chainReaders, orderOf: async () => toIntentOrder(order) };
   const inputs = (await resolveIntentInputs("fulfill", body, readers)) as FulfillInputs;
   const quantity = inputs.is1155 ? BigInt(body.quantity ?? "1") : 1n;
   assertFulfillable(order, quantity);
@@ -132,10 +83,10 @@ async function assertSellerStillHolds(order: OnChainOrderDetails, is1155: boolea
 }
 
 export async function buildCancelOrderIntent(body: CancelIntentParams) {
-  return buildIntent("cancel", body, await resolveIntentInputs("cancel", body, orderReaders), sdkConfig);
+  return buildIntent("cancel", body, await resolveIntentInputs("cancel", body, chainReaders), sdkConfig);
 }
 
 export async function buildCounterOfferIntent(body: CounterOfferIntentRequest) {
   const params = withOrderTiming(body);
-  return buildIntent("counter-offer", params, await resolveIntentInputs("counter-offer", params, orderReaders), sdkConfig);
+  return buildIntent("counter-offer", params, await resolveIntentInputs("counter-offer", params, chainReaders), sdkConfig);
 }

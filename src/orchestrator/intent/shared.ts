@@ -1,7 +1,6 @@
-import { cairo, num } from "starknet";
-import { getService } from "@medialane/sdk";
+import { cairo } from "starknet";
 import { callRpc, normalizeAddress } from "../../utils/starknet.js";
-import { STARKNET_MARKETPLACE_721_CONTRACT, STARKNET_MARKETPLACE_1155_CONTRACT, STARKNET_COLLECTION_721_CONTRACT } from "../../config/constants.js";
+import { STARKNET_MARKETPLACE_721_CONTRACT, STARKNET_MARKETPLACE_1155_CONTRACT } from "../../config/constants.js";
 import { createLogger } from "../../utils/logger.js";
 
 export const log = createLogger("intent");
@@ -66,38 +65,4 @@ export function generateSalt(): string {
   const bytes = new Uint8Array(31);
   crypto.getRandomValues(bytes);
   return "0x" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-export function resolveCollectionContract(override?: string, service?: string | null): string {
-  if (override) return normalizeAddress("STARKNET", override);
-  const registry = service ? getService(service)?.onchain?.STARKNET?.factoryAddress : undefined;
-  return registry ? normalizeAddress("STARKNET", registry) : STARKNET_COLLECTION_721_CONTRACT;
-}
-
-export function encodeByteArray(str: string): string[] {
-  const bytes = new TextEncoder().encode(str);
-  const fullChunks: string[] = [];
-
-  let i = 0;
-  while (i + 31 <= bytes.length) {
-    let val = 0n;
-    for (const b of bytes.slice(i, i + 31)) {
-      val = (val << 8n) | BigInt(b);
-    }
-    fullChunks.push(num.toHex(val));
-    i += 31;
-  }
-
-  const remaining = bytes.slice(i);
-  let pendingVal = 0n;
-  for (const b of remaining) {
-    pendingVal = (pendingVal << 8n) | BigInt(b);
-  }
-
-  return [
-    fullChunks.length.toString(),
-    ...fullChunks,
-    num.toHex(pendingVal),
-    remaining.length.toString(),
-  ];
 }

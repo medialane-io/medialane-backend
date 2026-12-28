@@ -1,5 +1,5 @@
 import { normalizeAddress } from "../../../utils/starknet.js";
-import { encodeByteArray } from "../../../orchestrator/intent/shared.js";
+import { encodeByteArray } from "@medialane/sdk/starknet";
 import type { StoredRun } from "../../../launchpad/run-store.js";
 import { parseRunSpec } from "../../../launchpad/services/index.js";
 import type { CertificateEmissionSpec } from "../../../launchpad/services/certificate-emission/definition.js";

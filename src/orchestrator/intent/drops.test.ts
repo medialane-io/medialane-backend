@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resolveFeeConfig, getTokenBySymbol } from "@medialane/sdk";
-import { buildPopClaimIntent, buildPopBurnIntent, buildPopManageIntent } from "./drops.js";
+import { buildPopManageIntent } from "./drops.js";
 import { IntentRefusal } from "./refusal.js";
 
 const COL = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -10,12 +10,12 @@ const cfg = resolveFeeConfig({ enabled: true, fundAddress: "0x0abc", launchpadBp
 
 describe("POP intents", () => {
   test("POP claim passes the proof", async () => {
-    const { calls } = await buildPopClaimIntent({ claimer: ME, collection: COL, proof: ["0x1", "0x2"] });
+    const { calls } = await sdkIntent("pop-claim")({ claimer: ME, collection: COL, proof: ["0x1", "0x2"] });
     expect(calls).toEqual([{ contractAddress: COL, entrypoint: "claim", calldata: ["2", "0x1", "0x2"] }]);
   });
 
   test("POP burn burns one token", async () => {
-    const { calls } = await buildPopBurnIntent({ owner: ME, collection: COL, tokenId: "9" });
+    const { calls } = await sdkIntent("pop-burn")({ owner: ME, collection: COL, tokenId: "9" });
     expect(calls).toEqual([{ contractAddress: COL, entrypoint: "burn", calldata: ["9", "0"] }]);
   });
 
@@ -53,7 +53,11 @@ describe("POP intents", () => {
 
 import { normalizeAddress } from "@medialane/sdk";
 import { feeAmount, feeBps, type DropOnchain } from "@medialane/sdk/starknet";
-import { buildDropClaimIntent as claimIntent, buildDropManageIntent as manageIntent } from "./drops.js";
+import { buildDropManageIntent as manageIntent } from "./drops.js";
+import { sdkIntent } from "./sdkIntent.js";
+
+const claimIntent = (...[body, ctx, dropOf, fees]: [Parameters<ReturnType<typeof sdkIntent<"drop-claim">>>[0], { appId: string }, () => Promise<DropOnchain>, typeof cfg]) =>
+  sdkIntent("drop-claim")(body, ctx, { dropOf }, fees);
 
 const big = (xs: string[]) => xs.map((x) => BigInt(x));
 const onchain = (over: Partial<DropOnchain> = {}): DropOnchain => ({
