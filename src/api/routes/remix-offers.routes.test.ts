@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { Hono } from "hono";
+import { renderError } from "../http/errors.js";
+import type { AppEnv } from "../../types/hono.js";
 import type { OnChainOrderDetails } from "../../types/marketplace.js";
 
 const CREATOR = "0x" + "a".repeat(64);
@@ -62,7 +65,8 @@ mock.module("./remix-offers.chain.js", () => ({
   },
 }));
 
-const { default: remixOffers } = await import("./remix-offers.js");
+const { default: routes } = await import("./remix-offers.js");
+const remixOffers = new Hono<AppEnv>().route("/", routes).onError(renderError);
 const { issueToken } = await import("../../utils/siwsToken.js");
 
 const as = (wallet: string) => ({ authorization: `Bearer ${issueToken("STARKNET", wallet)}` });
