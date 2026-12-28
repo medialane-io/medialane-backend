@@ -3,7 +3,7 @@ import type { Call } from "starknet";
 import { starknet } from "@medialane/sdk/contract";
 import { sameCalls } from "@medialane/sdk/starknet";
 import { feeConfigFor } from "./fee.js";
-import { sponsorshipIntent, type SponsorshipKind } from "./sponsorship.js";
+import { sdkIntent } from "./sdkIntent.js";
 import fixtures from "./sponsorship.fixtures.json";
 
 const schemas = {
@@ -24,7 +24,7 @@ const readers = {
 };
 
 interface Fixture {
-  kind: SponsorshipKind;
+  kind: keyof typeof schemas;
   params: Record<string, unknown>;
   calls: Call[];
   noFee?: boolean;
@@ -34,7 +34,7 @@ describe("sponsorship transactions match the recorded ones", () => {
   for (const [name, c] of Object.entries(fixtures.cases as unknown as Record<string, Fixture>)) {
     test(name, async () => {
       const body = schemas[c.kind].parse(c.params);
-      const { calls } = await sponsorshipIntent(c.kind)(body as never, { appId: c.noFee ? "PARTNER" : "MEDIALANE_IO" }, readers, feeConfigFor(fixtures.fund));
+      const { calls } = await sdkIntent(c.kind)(body as never, { appId: c.noFee ? "PARTNER" : "MEDIALANE_IO" }, readers, feeConfigFor(fixtures.fund));
       expect(sameCalls(calls, c.calls)).toBe(true);
     });
   }

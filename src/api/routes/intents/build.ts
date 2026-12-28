@@ -11,19 +11,8 @@ import {
   buildMintIntent,
   buildCreateCollectionIntent,
   buildCreateTierIntent,
-  buildCreateCoinIntent,
-  buildLaunchCoinIntent,
   buildCounterOfferIntent,
-  sponsorshipIntent,
-  buildTransferTokenIntent,
-  buildTransferNftIntent,
-  buildArchiveNftIntent,
-  buildTransferCollectionOwnershipIntent,
-  buildCommentIntent,
-  buildGenesisMintIntent,
-  buildPopClaimIntent,
-  buildPopBurnIntent,
-  buildDropClaimIntent,
+  sdkIntent,
   buildDropManageIntent,
   buildPopManageIntent,
   buildWalletManageIntent,
@@ -162,15 +151,15 @@ function registerIntentRoute<T>(
 }
 
 export function registerBuildRoutes(intents: Hono<AppEnv>): void {
-  registerIntentRoute(intents, { path: "/transfer-token", schema: transferTokenSchema, type: "TRANSFER_TOKEN", requesterField: "owner", build: buildTransferTokenIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/transfer-nft", schema: transferNftSchema, type: "TRANSFER_NFT", requesterField: "owner", build: buildTransferNftIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/archive-nft", schema: archiveNftSchema, type: "ARCHIVE_NFT", requesterField: "owner", build: buildArchiveNftIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/transfer-collection-ownership", schema: transferCollectionOwnershipSchema, type: "TRANSFER_COLLECTION_OWNERSHIP", requesterField: "owner", build: buildTransferCollectionOwnershipIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/comment", schema: commentSchema, type: "ADD_COMMENT", requesterField: "author", build: buildCommentIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/genesis-mint", schema: genesisMintSchema, type: "GENESIS_MINT", requesterField: "owner", build: buildGenesisMintIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/pop-claim", schema: popClaimSchema, type: "POP_CLAIM", requesterField: "claimer", build: buildPopClaimIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/pop-burn", schema: popBurnSchema, type: "POP_BURN", requesterField: "owner", build: buildPopBurnIntent, requiresSignature: false });
-  registerIntentRoute(intents, { path: "/drop-claim", schema: dropClaimSchema, type: "DROP_CLAIM", requesterField: "claimer", build: (body, ctx) => buildDropClaimIntent(body, ctx), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/transfer-token", schema: transferTokenSchema, type: "TRANSFER_TOKEN", requesterField: "owner", build: sdkIntent("transfer-token"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/transfer-nft", schema: transferNftSchema, type: "TRANSFER_NFT", requesterField: "owner", build: sdkIntent("transfer-nft"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/archive-nft", schema: archiveNftSchema, type: "ARCHIVE_NFT", requesterField: "owner", build: sdkIntent("archive-nft"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/transfer-collection-ownership", schema: transferCollectionOwnershipSchema, type: "TRANSFER_COLLECTION_OWNERSHIP", requesterField: "owner", build: sdkIntent("transfer-collection-ownership"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/comment", schema: commentSchema, type: "ADD_COMMENT", requesterField: "author", build: sdkIntent("comment"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/genesis-mint", schema: genesisMintSchema, type: "GENESIS_MINT", requesterField: "owner", build: sdkIntent("genesis-mint"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/pop-claim", schema: popClaimSchema, type: "POP_CLAIM", requesterField: "claimer", build: sdkIntent("pop-claim"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/pop-burn", schema: popBurnSchema, type: "POP_BURN", requesterField: "owner", build: sdkIntent("pop-burn"), requiresSignature: false });
+  registerIntentRoute(intents, { path: "/drop-claim", schema: dropClaimSchema, type: "DROP_CLAIM", requesterField: "claimer", build: sdkIntent("drop-claim"), requiresSignature: false });
   registerIntentRoute(intents, { path: "/drop-manage", schema: dropManageSchema, type: "DROP_MANAGE", requesterField: "owner", build: (body) => buildDropManageIntent(body), requiresSignature: false });
   registerIntentRoute(intents, { path: "/pop-manage", schema: popManageSchema, type: "POP_MANAGE", requesterField: "owner", build: buildPopManageIntent, requiresSignature: false });
   registerIntentRoute(intents, { path: "/wallet-manage", schema: walletManageSchema, type: "WALLET_MANAGE", requesterField: "owner", build: buildWalletManageIntent, requiresSignature: false });
@@ -228,7 +217,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: createCoinSchema,
     type: "CREATE_COIN",
     requesterField: "owner",
-    build: buildCreateCoinIntent,
+    build: sdkIntent("create-coin"),
     requiresSignature: false,
   });
 
@@ -237,7 +226,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: launchCoinSchema,
     type: "LAUNCH_COIN",
     requesterField: "owner",
-    build: buildLaunchCoinIntent,
+    build: sdkIntent("launch-coin"),
     requiresSignature: false,
   });
 
@@ -246,7 +235,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipOfferSchema,
     type: "CREATE_SPONSORSHIP_OFFER",
     requesterField: "author",
-    build: sponsorshipIntent("sponsorship-offer"),
+    build: sdkIntent("sponsorship-offer"),
     requiresSignature: false,
   });
 
@@ -255,7 +244,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipOfferOpenSchema,
     type: "SET_SPONSORSHIP_OFFER_OPEN",
     requesterField: "author",
-    build: sponsorshipIntent("sponsorship-offer-open"),
+    build: sdkIntent("sponsorship-offer-open"),
     requiresSignature: false,
   });
 
@@ -264,7 +253,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidSchema,
     type: "PLACE_SPONSORSHIP_BID",
     requesterField: "sponsor",
-    build: sponsorshipIntent("sponsorship-bid"),
+    build: sdkIntent("sponsorship-bid"),
     requiresSignature: false,
   });
 
@@ -273,7 +262,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidRetractSchema,
     type: "RETRACT_SPONSORSHIP_BID",
     requesterField: "sponsor",
-    build: sponsorshipIntent("sponsorship-bid-retract"),
+    build: sdkIntent("sponsorship-bid-retract"),
     requiresSignature: false,
   });
 
@@ -282,7 +271,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipBidAcceptSchema,
     type: "ACCEPT_SPONSORSHIP_BID",
     requesterField: "author",
-    build: sponsorshipIntent("sponsorship-bid-accept"),
+    build: sdkIntent("sponsorship-bid-accept"),
     requiresSignature: false,
   });
 
@@ -291,7 +280,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalSchema,
     type: "CREATE_SPONSORSHIP_PROPOSAL",
     requesterField: "proposer",
-    build: sponsorshipIntent("sponsorship-proposal"),
+    build: sdkIntent("sponsorship-proposal"),
     requiresSignature: false,
   });
 
@@ -300,7 +289,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalWithdrawSchema,
     type: "WITHDRAW_SPONSORSHIP_PROPOSAL",
     requesterField: "proposer",
-    build: sponsorshipIntent("sponsorship-proposal-withdraw"),
+    build: sdkIntent("sponsorship-proposal-withdraw"),
     requiresSignature: false,
   });
 
@@ -309,7 +298,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalAcceptSchema,
     type: "ACCEPT_SPONSORSHIP_PROPOSAL",
     requesterField: "owner",
-    build: sponsorshipIntent("sponsorship-proposal-accept"),
+    build: sdkIntent("sponsorship-proposal-accept"),
     requiresSignature: false,
   });
 
@@ -318,7 +307,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     schema: sponsorshipProposalRejectSchema,
     type: "REJECT_SPONSORSHIP_PROPOSAL",
     requesterField: "owner",
-    build: sponsorshipIntent("sponsorship-proposal-reject"),
+    build: sdkIntent("sponsorship-proposal-reject"),
     requiresSignature: false,
   });
 

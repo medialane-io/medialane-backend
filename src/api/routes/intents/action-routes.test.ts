@@ -5,7 +5,7 @@ mock.module("../../../utils/recipientWallets.js", () => ({
 }));
 import { Hono } from "hono";
 import { registerBuildRoutes } from "./build.js";
-import { sponsorshipIntent } from "../../../orchestrator/intent/sponsorship.js";
+import { sdkIntent } from "../../../orchestrator/intent/sdkIntent.js";
 import type { AppEnv } from "../../../types/hono.js";
 
 const ME = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -104,7 +104,7 @@ describe("a sponsorship request that carries the app's own build", () => {
   const bid = { sponsor: ME, offerId: "7", amount: "1000000", paymentToken: TOKEN };
 
   test("is refused when the two transactions differ", async () => {
-    const { calls } = await sponsorshipIntent("sponsorship-bid")({ ...bid, amount: "9000000" });
+    const { calls } = await sdkIntent("sponsorship-bid")({ ...bid, amount: "9000000" });
     const res = await app().request("/sponsorship-bid", post({ ...bid, built: { calls } }));
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({ error: "The submitted build does not match the request", code: "intent_mismatch" });

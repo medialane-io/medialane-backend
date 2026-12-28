@@ -1,6 +1,5 @@
 import { buildCollectionMetadata, type MintServiceId } from "@medialane/sdk";
 import { starknet } from "@medialane/sdk/contract";
-import { buildIntent, readNextEditionId, resolveIntentInputs, type IntentReaders } from "@medialane/sdk/starknet";
 import { cairo } from "starknet";
 import prisma from "../../db/client.js";
 import type { CreateCollectionIntentBody, CreateTierIntentBody, MintIntentBody } from "../../types/intents.js";
@@ -8,11 +7,7 @@ import { resolveServiceForContract } from "../../utils/collection.js";
 import { callRpc, normalizeAddress } from "../../utils/starknet.js";
 import { uploadJson } from "../metadataPin.js";
 import { IntentRefusal } from "./refusal.js";
-import { sdkConfig } from "./sdkConfig.js";
-
-export const mintReaders: Pick<IntentReaders, "nextEditionId"> = {
-  nextEditionId: (collection) => callRpc((provider) => readNextEditionId(provider, collection)),
-};
+import { sdkIntent } from "./sdkIntent.js";
 
 const addr = (address: string) => normalizeAddress("STARKNET", address);
 
@@ -47,8 +42,7 @@ async function mintService(body: MintIntentBody): Promise<MintServiceId> {
 
 export async function buildMintIntent(body: MintIntentBody) {
   const service = await mintService(body);
-  const params = { ...body, service };
-  const built = buildIntent("mint", params, await resolveIntentInputs("mint", params, mintReaders as IntentReaders), sdkConfig);
+  const built = await sdkIntent("mint")({ ...body, service });
   if (!SELF_ISSUED.includes(service)) await assertOwner(addr(body.owner), built.calls[0]!.contractAddress, service, body.collectionId);
   return built;
 }
@@ -56,11 +50,11 @@ export async function buildMintIntent(body: MintIntentBody) {
 export async function buildCreateCollectionIntent(body: CreateCollectionIntentBody) {
   const storeDetails = !body.baseUri && body.service !== "drop-collection";
   const baseUri = storeDetails ? await uploadJson(buildCollectionMetadata({ ...body, owner: addr(body.owner) })) : body.baseUri;
-  return buildIntent("create-collection", { ...body, baseUri }, {}, sdkConfig);
+  return sdkIntent("create-collection")({ ...body, baseUri });
 }
 
 export async function buildCreateTierIntent(body: CreateTierIntentBody) {
-  const built = buildIntent("create-tier", body, {}, sdkConfig);
+  const built = await sdkIntent("create-tier")(body);
   await assertOwner(addr(body.owner), addr(body.collection), body.service);
   return built;
 }

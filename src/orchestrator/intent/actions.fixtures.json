@@ -1,0 +1,623 @@
+{
+  "fund": "0x064c51746dbcb7498cc6e4b8abfcacd60805c0762b0411bb0515c611b5ae8223",
+  "cases": {
+    "dropClaimFree": {
+      "kind": "drop-claim",
+      "drop": {
+        "organizer": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "startTime": 0,
+        "endTime": 0,
+        "price": "0",
+        "paymentToken": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "maxPerWallet": "0",
+        "allowlistRoot": "0x0",
+        "maxSupply": "500",
+        "totalMinted": "0"
+      },
+      "params": {
+        "claimer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quantity": "3",
+        "proof": [
+          "0x1",
+          "0xabc"
+        ]
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "claim",
+          "calldata": [
+            "3",
+            "0",
+            "2",
+            "1",
+            "2748"
+          ]
+        }
+      ]
+    },
+    "dropClaimPaid": {
+      "kind": "drop-claim",
+      "drop": {
+        "organizer": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "startTime": 0,
+        "endTime": 0,
+        "price": "1234567",
+        "paymentToken": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+        "maxPerWallet": "0",
+        "allowlistRoot": "0x0",
+        "maxSupply": "500",
+        "totalMinted": "0"
+      },
+      "params": {
+        "claimer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quantity": "2"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+          "entrypoint": "approve",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "2469134",
+            "0"
+          ]
+        },
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "claim",
+          "calldata": [
+            "2",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "contractAddress": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+          "entrypoint": "transfer",
+          "calldata": [
+            "0x064c51746dbcb7498cc6e4b8abfcacd60805c0762b0411bb0515c611b5ae8223",
+            "24691",
+            "0"
+          ]
+        }
+      ]
+    },
+    "dropClaimPaidPartner": {
+      "kind": "drop-claim",
+      "drop": {
+        "organizer": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "startTime": 0,
+        "endTime": 0,
+        "price": "1234567",
+        "paymentToken": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+        "maxPerWallet": "0",
+        "allowlistRoot": "0x0",
+        "maxSupply": "500",
+        "totalMinted": "0"
+      },
+      "noFee": true,
+      "params": {
+        "claimer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quantity": "2"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+          "entrypoint": "approve",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "2469134",
+            "0"
+          ]
+        },
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "claim",
+          "calldata": [
+            "2",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "dropClaimLargePrice": {
+      "kind": "drop-claim",
+      "drop": {
+        "organizer": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "startTime": 0,
+        "endTime": 0,
+        "price": "1606938044258990275541962092341162602522202993782792958758165",
+        "paymentToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "maxPerWallet": "0",
+        "allowlistRoot": "0x0",
+        "maxSupply": "500",
+        "totalMinted": "0"
+      },
+      "params": {
+        "claimer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quantity": "50"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "entrypoint": "approve",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "6172839450",
+            "236118324143482260684800"
+          ]
+        },
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "claim",
+          "calldata": [
+            "50",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "contractAddress": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "entrypoint": "transfer",
+          "calldata": [
+            "0x064c51746dbcb7498cc6e4b8abfcacd60805c0762b0411bb0515c611b5ae8223",
+            "61728394",
+            "2361183241434822606848"
+          ]
+        }
+      ]
+    },
+    "dropClaimFeeBelowOneUnit": {
+      "kind": "drop-claim",
+      "drop": {
+        "organizer": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "startTime": 0,
+        "endTime": 0,
+        "price": "9",
+        "paymentToken": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+        "maxPerWallet": "0",
+        "allowlistRoot": "0x0",
+        "maxSupply": "500",
+        "totalMinted": "0"
+      },
+      "params": {
+        "claimer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quantity": "1"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+          "entrypoint": "approve",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "9",
+            "0"
+          ]
+        },
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "claim",
+          "calldata": [
+            "1",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "dropGift": {
+      "kind": "drop-manage",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "action": "issue",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "quantity": "5"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "issue",
+          "calldata": [
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "5",
+            "0"
+          ]
+        }
+      ]
+    },
+    "dropList": {
+      "kind": "drop-manage",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "action": "set_allowlist_root",
+        "root": "0xabc"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "set_allowlist_root",
+          "calldata": [
+            "2748"
+          ]
+        }
+      ]
+    },
+    "dropOpen": {
+      "kind": "drop-manage",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "action": "set_allowlist_root",
+        "root": "0x0"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "set_allowlist_root",
+          "calldata": [
+            "0"
+          ]
+        }
+      ]
+    },
+    "popClaim": {
+      "kind": "pop-claim",
+      "params": {
+        "claimer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "proof": [
+          "0x1",
+          "0xabc"
+        ]
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "claim",
+          "calldata": [
+            "2",
+            "0x1",
+            "0xabc"
+          ]
+        }
+      ]
+    },
+    "popClaimNoProof": {
+      "kind": "pop-claim",
+      "params": {
+        "claimer": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "proof": []
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "claim",
+          "calldata": [
+            "0"
+          ]
+        }
+      ]
+    },
+    "popBurn": {
+      "kind": "pop-burn",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "1606938044258990275541962092341162602522202993782792958758165"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "burn",
+          "calldata": [
+            "123456789",
+            "4722366482869645213696"
+          ]
+        }
+      ]
+    },
+    "popIssue": {
+      "kind": "pop-manage",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "action": "issue",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "issue",
+          "calldata": [
+            "0x0999999999999999999999999999999999999999999999999999999999999999",
+            "0",
+            "0x0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "popIssueOwnUri": {
+      "kind": "pop-manage",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "action": "issue",
+        "recipient": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "tokenUri": "Café — açaí ✓ 日本 ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/1.json"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "issue",
+          "calldata": [
+            "0x0999999999999999999999999999999999999999999999999999999999999999",
+            "3",
+            "0x436166c3a920e280942061c3a761c3ad20e29c9320e697a5e69cac20697066",
+            "0x733a2f2f62616679626569676479727a74357366703775646d376875373675",
+            "0x68377932366e6633656675796c71616266336f636c67747179353566627a64",
+            "0x692f312e6a736f6e",
+            "8"
+          ]
+        }
+      ]
+    },
+    "popList": {
+      "kind": "pop-manage",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "collection": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "action": "set_allowlist_root",
+        "root": "0xabc"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x0222222222222222222222222222222222222222222222222222222222222222",
+          "entrypoint": "set_allowlist_root",
+          "calldata": [
+            "0xabc"
+          ]
+        }
+      ]
+    },
+    "coin": {
+      "kind": "create-coin",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "name": "Neon Tides",
+        "symbol": "NEON",
+        "initialSupply": "1000000000000000000000000",
+        "salt": "0x1234abcd"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x50fa807b5274079fb19374673d7bab6d2dc3af7e1032ea43eb6e44bcbde4c3c",
+          "entrypoint": "create_creator_coin",
+          "calldata": [
+            "514631507721405306298073637848375664226723355710112857507800679889911926255",
+            "370215736206009557083507",
+            "1313165134",
+            "1000000000000000000000000",
+            "0",
+            "305441741"
+          ]
+        }
+      ]
+    },
+    "launchStrk": {
+      "kind": "launch-coin",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "creatorCoin": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quoteToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "price": 0.01,
+        "initialHolders": [
+          "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        "initialHoldersAmounts": [
+          "50000000000000000000000"
+        ],
+        "transferRestrictionDelay": 0,
+        "quoteFundAmount": "505000000000000000000"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+          "entrypoint": "transfer",
+          "calldata": [
+            "0x50fa807b5274079fb19374673d7bab6d2dc3af7e1032ea43eb6e44bcbde4c3c",
+            "0x1b6048686534440000",
+            "0x0"
+          ]
+        },
+        {
+          "contractAddress": "0x50fa807b5274079fb19374673d7bab6d2dc3af7e1032ea43eb6e44bcbde4c3c",
+          "entrypoint": "launch_on_ekubo",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "0",
+            "200",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "1",
+            "514631507721405306298073637848375664226723355710112857507800679889911926255",
+            "1",
+            "50000000000000000000000",
+            "0",
+            "1020847100762815411640772995208708096",
+            "5982",
+            "4600158",
+            "1",
+            "88719042"
+          ]
+        }
+      ]
+    },
+    "launchUsdc": {
+      "kind": "launch-coin",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "creatorCoin": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quoteToken": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+        "price": 0.00037,
+        "initialHolders": [
+          "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "0x0999999999999999999999999999999999999999999999999999999999999999"
+        ],
+        "initialHoldersAmounts": [
+          "1",
+          "1606938044258990275541962092341162602522202993782792958758165"
+        ],
+        "transferRestrictionDelay": 60,
+        "maxPercentageBuyLaunch": 100,
+        "quoteFundAmount": "1000001"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+          "entrypoint": "transfer",
+          "calldata": [
+            "0x50fa807b5274079fb19374673d7bab6d2dc3af7e1032ea43eb6e44bcbde4c3c",
+            "0xf4241",
+            "0x0"
+          ]
+        },
+        {
+          "contractAddress": "0x50fa807b5274079fb19374673d7bab6d2dc3af7e1032ea43eb6e44bcbde4c3c",
+          "entrypoint": "launch_on_ekubo",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "60",
+            "100",
+            "1442471627432665843583957153937277124821302887621015682060980008275741980155",
+            "2",
+            "514631507721405306298073637848375664226723355710112857507800679889911926255",
+            "4342203346399357328383911937825796544497624424961521151479659400296742361497",
+            "2",
+            "1",
+            "0",
+            "123456789",
+            "4722366482869645213696",
+            "1020847100762815411640772995208708096",
+            "5982",
+            "35527098",
+            "1",
+            "88719042"
+          ]
+        }
+      ]
+    },
+    "launchAboveOne": {
+      "kind": "launch-coin",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "creatorCoin": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quoteToken": "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+        "price": 1234.5
+      },
+      "calls": [
+        {
+          "contractAddress": "0x50fa807b5274079fb19374673d7bab6d2dc3af7e1032ea43eb6e44bcbde4c3c",
+          "entrypoint": "launch_on_ekubo",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "0",
+            "200",
+            "1442471627432665843583957153937277124821302887621015682060980008275741980155",
+            "0",
+            "0",
+            "1020847100762815411640772995208708096",
+            "5982",
+            "20512278",
+            "1",
+            "88719042"
+          ]
+        }
+      ]
+    },
+    "launchDefaults": {
+      "kind": "launch-coin",
+      "params": {
+        "owner": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "creatorCoin": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "quoteToken": "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+        "price": 0.0001
+      },
+      "calls": [
+        {
+          "contractAddress": "0x50fa807b5274079fb19374673d7bab6d2dc3af7e1032ea43eb6e44bcbde4c3c",
+          "entrypoint": "launch_on_ekubo",
+          "calldata": [
+            "964934076977634961863091541739065898777249872213671366995479866732609413666",
+            "0",
+            "200",
+            "2009894490435840142178314390393166646092438090257831307886760648929397478285",
+            "0",
+            "0",
+            "1020847100762815411640772995208708096",
+            "5982",
+            "9206298",
+            "1",
+            "88719042"
+          ]
+        }
+      ]
+    },
+    "comment": {
+      "kind": "comment",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "nftContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "7",
+        "text": "olá 🎨 obra incrível de verdade, parabéns!"
+      },
+      "calls": [
+        {
+          "contractAddress": "0x02cdac70c94447189af0389dfea63f4d5e4154ea8a563de288a5ab1c39e37843",
+          "entrypoint": "add_comment",
+          "calldata": [
+            "0x0222222222222222222222222222222222222222222222222222222222222222",
+            "7",
+            "0",
+            "1",
+            "0x6f6cc3a120f09f8ea8206f62726120696e6372c3ad76656c20646520766572",
+            "0x646164652c207061726162c3a96e7321",
+            "16"
+          ]
+        }
+      ]
+    },
+    "commentSpaces": {
+      "kind": "comment",
+      "params": {
+        "author": "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "nftContract": "0x0222222222222222222222222222222222222222222222222222222222222222",
+        "tokenId": "1606938044258990275541962092341162602522202993782792958758165",
+        "text": "  hi \n there  "
+      },
+      "calls": [
+        {
+          "contractAddress": "0x02cdac70c94447189af0389dfea63f4d5e4154ea8a563de288a5ab1c39e37843",
+          "entrypoint": "add_comment",
+          "calldata": [
+            "0x0222222222222222222222222222222222222222222222222222222222222222",
+            "123456789",
+            "4722366482869645213696",
+            "0",
+            "0x6869200a207468657265",
+            "10"
+          ]
+        }
+      ]
+    }
+  }
+}

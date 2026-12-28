@@ -1,5 +1,4 @@
 import type { Call } from "starknet";
-import { getListableTokens } from "@medialane/sdk";
 import { normalizeAddress } from "../../utils/starknet.js";
 import type { IntentCall } from "./fee.js";
 
@@ -9,9 +8,4 @@ export function toIntentCall(call: Call): IntentCall {
     entrypoint: call.entrypoint,
     calldata: ((call.calldata ?? []) as unknown[]).map(String),
   };
-}
-
-export function isListableToken(address: string): boolean {
-  const a = normalizeAddress("STARKNET", address);
-  return getListableTokens().some((t) => normalizeAddress("STARKNET", t.address) === a);
 }

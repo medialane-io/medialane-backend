@@ -15,7 +15,7 @@ mock.module("../../chainRead/ownership.js", () => ({
     return [fact];
   },
 }));
-mock.module("../../mirror/handlers/orderCreated.js", () => ({
+mock.module("../../chainRead/orderDetails.js", () => ({
   fetchOrderDetails721: async () => {
     fetched.push("ERC721");
     return onchain;

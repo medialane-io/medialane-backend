@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { assertOrderPopulated } from "./orderGuards.js";
+import { assertOrderPopulated } from "../../chainRead/orderDetails.js";
 import type { OnChainOrderDetails } from "../../types/marketplace.js";
 
 const populated: OnChainOrderDetails = {

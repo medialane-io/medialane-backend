@@ -14,7 +14,7 @@ import {
 } from "../config/constants.js";
 import { env } from "../config/env.js";
 import { pollContractEvents, getLatestBlock } from "../mirror/poller.js";
-import { fetchOrderDetails721, fetchOrderDetails1155 } from "../mirror/handlers/orderCreated.js";
+import { fetchOrderDetails721, fetchOrderDetails1155 } from "../chainRead/orderDetails.js";
 import { getBlockTimestamp } from "../utils/blockTimestamp.js";
 import { mapWithConcurrency } from "../utils/retry.js";
 import { createLogger } from "../utils/logger.js";
