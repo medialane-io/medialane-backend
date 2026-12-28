@@ -95,7 +95,7 @@ describe("action intent routes", () => {
       terms: { startTime: 0, endTime: 0, price: "0", paymentToken: ME, maxPerWallet: "0" },
     }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "baseUri is required for a drop" });
+    expect(await res.json()).toEqual({ error: "baseUri is required" });
   });
 });
 

@@ -17,6 +17,7 @@ export type Call = { contractAddress: string; entrypoint: string; calldata: stri
 export interface IssuanceDeps {
   resolveWallets: (chain: Chain, emails: string[]) => Promise<RecipientWallet[]>;
   buildMintCalls: (input: {
+    service: string;
     owner: string;
     recipient: string;
     collectionId?: string;
@@ -78,6 +79,7 @@ export function createIssuanceRoutes(deps: IssuanceDeps): Hono<AppEnv> {
     const calls: Call[] = [];
     for (const r of resolved) {
       const built = await deps.buildMintCalls({
+        service: body.service,
         owner,
         recipient: r.walletAddress!,
         collectionId: body.collectionId,
@@ -108,6 +110,7 @@ const productionDeps: IssuanceDeps = {
   resolveWallets: resolveRecipientWallets,
   buildMintCalls: async (input) => {
     const { calls } = await buildMintIntent({
+      service: input.service,
       owner: input.owner,
       recipient: input.recipient,
       collectionId: input.collectionId,

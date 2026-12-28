@@ -40,7 +40,7 @@ export const productionTicketingDeps: TicketingDeps = {
     (await buildCreateCollectionIntent({ owner, name, symbol, baseUri, service: SERVICE } as never)).calls as Call[],
   tierCalls: async (input) => (await buildCreateTierIntent({ ...input, service: SERVICE } as never)).calls as Call[],
   mintCalls: async ({ owner, recipient, collection, ticketId }) =>
-    (await buildMintIntent({ owner, recipient, collectionContract: collection, tokenId: ticketId, amount: "1" } as never))
+    (await buildMintIntent({ service: SERVICE, owner, recipient, collectionContract: collection, tokenId: ticketId, amount: "1" } as never))
       .calls as Call[],
   resolveWallets: (guests) => resolveRecipientWallets("STARKNET", guests),
   registerWallet: (input) => registerProvisioning(productionProvisioningDeps, input),

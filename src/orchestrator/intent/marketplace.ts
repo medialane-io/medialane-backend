@@ -12,6 +12,7 @@ import {
   type OfferIntentParams,
 } from "@medialane/sdk/starknet";
 import { appFeeConfig, type IntentBuildContext } from "./fee.js";
+import { mintReaders } from "./collection.js";
 import { sdkConfig } from "./sdkConfig.js";
 import { sponsorshipReaders } from "./sponsorship.js";
 import type { FulfillOrderIntentBody } from "../../types/intents.js";
@@ -69,6 +70,7 @@ function toIntentOrder(order: OnChainOrderDetails): IntentOrder {
 }
 
 export const orderReaders: IntentReaders = {
+  ...mintReaders,
   ...sponsorshipReaders,
   counterOf: (offerer, standard) => (standard === "ERC1155" ? fetchCounter1155(offerer) : fetchCounter(offerer)),
   royaltyCapOf: fetchRoyaltyMaxBps,

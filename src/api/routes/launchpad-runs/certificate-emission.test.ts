@@ -6,7 +6,7 @@ import type { AppEnv } from "../../../types/hono.js";
 import { createRunRoutes } from "./index.js";
 import type { ExecutionDeps, ReceiptEvent, ReceiptStatus } from "./context.js";
 import { COLLECTION_CREATED_SELECTOR } from "../../../config/constants.js";
-import { encodeByteArray } from "../../../orchestrator/intent/shared.js";
+import { encodeByteArray } from "@medialane/sdk/starknet";
 import { createMemoryRunStore } from "../../../launchpad/testing/memory-run-store.js";
 import type { CertificateEmissionDeps } from "../../../launchpad/services/certificate-emission/chain.js";
 

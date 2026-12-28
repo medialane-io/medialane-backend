@@ -35,7 +35,7 @@ describe("drop creation intent", () => {
   });
 
   test("refuses a drop without a metadata folder, before uploading anything", async () => {
-    await expect(buildCreateCollectionIntent(body({ baseUri: "" }))).rejects.toThrow("baseUri is required for a drop");
+    await expect(buildCreateCollectionIntent(body({ baseUri: "" }))).rejects.toThrow("baseUri is required");
   });
 
   test("refuses a drop without supply or terms", async () => {

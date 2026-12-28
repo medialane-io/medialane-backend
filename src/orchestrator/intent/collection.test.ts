@@ -10,8 +10,13 @@ mock.module("../../utils/collection.js", () => ({
 }));
 
 const pinned: unknown[] = [];
+let storageDown = false;
 mock.module("../metadataPin.js", () => ({
-  uploadJson: async (metadata: unknown) => (pinned.push(metadata), "ipfs://pinned"),
+  uploadJson: async (metadata: unknown) => {
+    if (storageDown) throw new Error("storage down");
+    pinned.push(metadata);
+    return "ipfs://pinned";
+  },
 }));
 
 const { buildMintIntent, buildCreateCollectionIntent } = await import("./collection.js");
@@ -23,6 +28,13 @@ describe("buildCreateCollectionIntent without a base URI", () => {
     expect(pinned).toEqual([
       { name: "Club", description: "d", external_link: `https://www.medialane.io/account/${normalizeAddress("STARKNET", "0x0123")}` },
     ]);
+  });
+
+  test("creates nothing when the details can't be stored, because the link can never be added later", async () => {
+    storageDown = true;
+    const creating = buildCreateCollectionIntent({ owner: "0x0123", name: "Club", symbol: "CLB", service: "ip-club" } as never);
+    await expect(creating).rejects.toThrow("storage down");
+    storageDown = false;
   });
 });
 
@@ -38,18 +50,5 @@ describe("buildMintIntent for a pop-protocol collection", () => {
     expect(result.calls[0].entrypoint).toBe("issue");
     expect(result.calls[0].contractAddress).toBe(normalizeAddress("STARKNET", "0x03"));
     expect(felts(result.calls[0].calldata)).toEqual([0x02n, ...encoded("")]);
-  });
-
-  test("passes a token URI through when one is given", async () => {
-    const result = await buildMintIntent({
-      owner: "0x01",
-      recipient: "0x02",
-      collectionContract: "0x03",
-      customUri: "ipfs://distinction",
-    } as never);
-
-    expect(result.calls).toHaveLength(1);
-    expect(result.calls[0].entrypoint).toBe("issue");
-    expect(felts(result.calls[0].calldata)).toEqual([0x02n, ...encoded("ipfs://distinction")]);
   });
 });

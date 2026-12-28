@@ -6,9 +6,6 @@ export {
   buildCounterOfferIntent,
 } from "./marketplace.js";
 export {
-  FACTORY_FAMILY_SERVICE_IDS,
-  TIER_SERVICE_IDS,
-  COLLECTION_SERVICE_IDS,
   buildMintIntent,
   buildCreateCollectionIntent,
   buildCreateTierIntent,

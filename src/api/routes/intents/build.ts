@@ -34,7 +34,7 @@ import { normalizeAddress } from "../../../utils/starknet.js";
 import { callerApp } from "../../../utils/caller.js";
 import type { IntentBuildContext } from "../../../orchestrator/intent/fee.js";
 import { IntentMismatch, assertMatchesClientBuild } from "../../../orchestrator/intent/clientBuilt.js";
-import { IntentRefusal } from "../../../orchestrator/intent/refusal.js";
+import { refusalReason } from "../../../orchestrator/intent/refusal.js";
 import type { AppEnv } from "../../../types/hono.js";
 import { starknet } from "@medialane/sdk/contract";
 import { log, TTL_HOURS, normalizeCheckoutItems } from "./_shared.js";
@@ -100,6 +100,9 @@ interface IntentRouteConfig<T> {
   requiresSignature: boolean;
 
   orderHashField?: keyof T & string;
+
+  /** What the indexer reads back later, for intents that sign nothing. */
+  details?: (body: T) => PrismaTypes.InputJsonObject;
 }
 
 function registerIntentRoute<T>(
@@ -132,7 +135,7 @@ function registerIntentRoute<T>(
           type: cfg.type,
           requester,
           accountId: c.get("account").id,
-          typedData: (cfg.requiresSignature ? built.typedData : {}) as unknown as PrismaTypes.InputJsonValue,
+          typedData: (cfg.requiresSignature ? built.typedData : (cfg.details?.(parsed) ?? {})) as unknown as PrismaTypes.InputJsonValue,
           calls: built.calls as PrismaTypes.InputJsonValue,
           ...(cfg.requiresSignature ? {} : { status: "SIGNED" as const }),
           ...(cfg.orderHashField ? { orderHash: parsed[cfg.orderHashField] as unknown as string } : {}),
@@ -149,8 +152,8 @@ function registerIntentRoute<T>(
         201
       );
     } catch (err: unknown) {
-      const refusal = err instanceof IntentRefusal ? err : null;
-      if (refusal) return c.json({ error: refusal.reason }, 400);
+      const refusal = refusalReason(err);
+      if (refusal) return c.json({ error: refusal }, 400);
       if (err instanceof IntentMismatch) return c.json(INTENT_MISMATCH, 422);
       log.error({ err }, `Failed to build ${cfg.path.slice(1)} intent`);
       return c.json({ error: "We could not prepare that transaction. Please try again." }, 500);
@@ -398,49 +401,27 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
       if (err instanceof CounterAlreadyExists) {
         return c.json({ error: "A counter-offer already exists for this order" }, 400);
       }
-      const refusal = err instanceof IntentRefusal ? err : null;
-      if (refusal) return c.json({ error: refusal.reason }, 400);
+      const refusal = refusalReason(err);
+      if (refusal) return c.json({ error: refusal }, 400);
       if (err instanceof IntentMismatch) return c.json(INTENT_MISMATCH, 422);
       log.error({ err }, "Failed to build counter-offer intent");
       return c.json({ error: "We could not prepare that counter-offer. Please try again." }, 500);
     }
   });
 
-  intents.post("/create-collection", validated("json", createCollectionSchema), async (c) => {
-    const parsed = c.req.valid("json");
-
-    try {
-      const { calls } = await buildCreateCollectionIntent({
-        ...parsed,
-        description: parsed.description,
-        image: parsed.image,
-      });
-      const ttl = expiresAt();
-
-      const intent = await prisma.transactionIntent.create({
-        data: {
-          type: "CREATE_COLLECTION",
-          requester: normalizeAddress("STARKNET", parsed.owner),
-          accountId: c.get("account").id,
-          typedData: {
-            name: parsed.name,
-            description: parsed.description ?? null,
-            image: parsed.image ?? null,
-            owner: normalizeAddress("STARKNET", parsed.owner),
-          },
-          calls: calls as PrismaTypes.InputJsonValue,
-          status: "SIGNED",
-          expiresAt: ttl,
-        },
-      });
-
-      return c.json({ data: { id: intent.id, requiresSignature: false, calls, expiresAt: ttl } }, 201);
-    } catch (err: unknown) {
-      const refusal = err instanceof IntentRefusal ? err : null;
-      if (refusal) return c.json({ error: refusal.reason }, 400);
-      log.error({ err }, "Failed to build create-collection intent");
-      return c.json({ error: "We could not prepare that collection. Please try again." }, 500);
-    }
+  registerIntentRoute(intents, {
+    path: "/create-collection",
+    schema: createCollectionSchema,
+    type: "CREATE_COLLECTION",
+    requesterField: "owner",
+    build: buildCreateCollectionIntent,
+    requiresSignature: false,
+    details: (body) => ({
+      name: body.name,
+      description: body.description ?? null,
+      image: body.image ?? null,
+      owner: normalizeAddress("STARKNET", body.owner),
+    }),
   });
 
   intents.post("/checkout", validated("json", checkoutBodySchema), async (c) => {
@@ -480,8 +461,8 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
           return { ok: true, orderHash, calls };
         } catch (err) {
           if (err instanceof IntentMismatch) return { ok: false, orderHash, error: INTENT_MISMATCH.error, mismatch: true };
-          const refusal = err instanceof IntentRefusal ? err : null;
-          if (refusal) return { ok: false, orderHash, error: refusal.reason };
+          const refusal = refusalReason(err);
+          if (refusal) return { ok: false, orderHash, error: refusal };
           log.error({ err, orderHash }, "Failed to build fulfill intent");
           return {
             ok: false,
