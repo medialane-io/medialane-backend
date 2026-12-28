@@ -5,7 +5,7 @@ import type { RemixOffer, RemixOfferStatus, Prisma as PrismaTypes } from "@prism
 import prisma from "../../db/client.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import { remixLinkDeps } from "./remix-offers.chain.js";
-import { isParticipant, verifyRemixLink } from "./remix-offers.rules.js";
+import { isParticipant, parseLicensePrice, verifyRemixLink } from "./remix-offers.rules.js";
 import { identityAuth, identityAuthWalletOptional } from "../middleware/identityAuth.js";
 import type { AppEnv } from "../../types/hono.js";
 
@@ -120,19 +120,6 @@ function resolveOpenLicenseTerms(attrs: TokenAttr[]): OpenLicenseResult {
       royaltyPct: isNaN(royaltyPct!) ? undefined : royaltyPct,
     },
   };
-}
-
-function parseLicensePrice(value: string): { price: string; currencyAddress: string } | null {
-  const parts = value.trim().split(/\s+/);
-  if (parts.length !== 2) return null;
-  const [amount, symbol] = parts;
-  const token = SUPPORTED_TOKENS.find(
-    (t) => t.symbol.toUpperCase() === symbol.toUpperCase()
-  );
-  if (!token || isNaN(parseFloat(amount))) return null;
-
-  const raw = BigInt(Math.round(parseFloat(amount) * 10 ** token.decimals)).toString();
-  return { price: raw, currencyAddress: token.address };
 }
 
 class DuplicateOfferError extends Error {

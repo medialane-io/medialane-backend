@@ -327,33 +327,13 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
     requiresSignature: false,
   });
 
-  intents.post("/offer", validated("json", offerSchema), async (c) => {
-    const parsed = c.req.valid("json");
-
-    if (!parsed.tokenStandard) {
-      log.warn({ nftContract: parsed.nftContract, offerer: parsed.offerer }, "tokenStandard omitted in offer intent — routing determined by DB lookup");
-    }
-
-    try {
-      const { typedData, calls } = await buildMakeOfferIntent(parsed);
-      const ttl = expiresAt();
-
-      const intent = await prisma.transactionIntent.create({
-        data: {
-          type: "MAKE_OFFER",
-          requester: normalizeAddress("STARKNET", parsed.offerer),
-          accountId: c.get("account").id,
-          typedData: typedData as unknown as PrismaTypes.InputJsonValue,
-          calls: calls as PrismaTypes.InputJsonValue,
-          expiresAt: ttl,
-        },
-      });
-
-      return c.json({ data: { id: intent.id, requiresSignature: true, typedData, calls, expiresAt: ttl } }, 201);
-    } catch (err: unknown) {
-      log.error({ err }, "Failed to build offer intent");
-      return c.json({ error: "We could not prepare that offer. Please try again." }, 500);
-    }
+  registerIntentRoute(intents, {
+    path: "/offer",
+    schema: offerSchema,
+    type: "MAKE_OFFER",
+    requesterField: "offerer",
+    build: buildMakeOfferIntent,
+    requiresSignature: true,
   });
 
   intents.post("/counter-offer", validated("json", counterOfferSchema), async (c) => {

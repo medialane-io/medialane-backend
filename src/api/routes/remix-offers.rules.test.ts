@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { OnChainOrderDetails } from "../../types/marketplace.js";
-import { isParticipant, verifyRemixLink, type RemixLinkDeps } from "./remix-offers.rules.js";
+import { isParticipant, parseLicensePrice, verifyRemixLink, type RemixLinkDeps } from "./remix-offers.rules.js";
 
 const CREATOR = "0x" + "a".repeat(64);
 const REQUESTER = "0x" + "b".repeat(64);
@@ -123,5 +123,20 @@ describe("verifying a remix link against the chain", () => {
       link,
     );
     expect(seen).toEqual(["owns:ERC1155", "order:ERC1155"]);
+  });
+});
+
+describe("the License Price attribute", () => {
+  test("is read exactly, to the last decimal", () => {
+    expect(parseLicensePrice("1.1 STRK")?.price).toBe("1100000000000000000");
+    expect(parseLicensePrice("33.3 strk")?.price).toBe("33300000000000000000");
+    expect(parseLicensePrice("0.123456789012345678 STRK")?.price).toBe("123456789012345678");
+    expect(parseLicensePrice("1,000 STRK")?.price).toBe("1000000000000000000000");
+  });
+
+  test("is refused when it is not an amount and a known currency", () => {
+    for (const value of ["1.1", "abc STRK", "-1 STRK", "1e3 STRK", "1.1abc STRK", "1 NOPE"]) {
+      expect(parseLicensePrice(value), value).toBeNull();
+    }
   });
 });

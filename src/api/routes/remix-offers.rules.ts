@@ -1,3 +1,5 @@
+import { parseAmount } from "@medialane/sdk";
+import { SUPPORTED_TOKENS } from "../../config/constants.js";
 import type { OnChainOrderDetails } from "../../types/marketplace.js";
 
 export type RemixStandard = "ERC721" | "ERC1155";
@@ -65,4 +67,15 @@ export async function verifyRemixLink(
     return { ok: false, status: 422, error: "That listing is not for this remix token" };
   }
   return { ok: true };
+}
+
+const DECIMAL_AMOUNT = /^(\d[\d,]*(\.\d+)?|\.\d+)$/;
+
+export function parseLicensePrice(value: string): { price: string; currencyAddress: string } | null {
+  const parts = value.trim().split(/\s+/);
+  if (parts.length !== 2) return null;
+  const [amount, symbol] = parts;
+  const token = SUPPORTED_TOKENS.find((t) => t.symbol.toUpperCase() === symbol.toUpperCase());
+  if (!token || !DECIMAL_AMOUNT.test(amount)) return null;
+  return { price: parseAmount(amount, token.decimals), currencyAddress: token.address };
 }
