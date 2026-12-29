@@ -31,6 +31,17 @@ export function redactUrls(text: string): string {
   return text.replace(/https?:\/\/[^\s"'<>]+/g, "[url]");
 }
 
+/** The paymaster reports losing its own node as if the transaction had failed. */
+const PAYMASTER_LOST_ITS_NODE = /error sending request for url/i;
+
+/** `network_unavailable` and not `sponsor_unavailable`: the latter makes apps ask the user to pay the gas. */
+function outage(stage: "build" | "execute", detail: string): PaymasterErrorResult {
+  if (stage === "execute") {
+    return { status: 502, message: "The sponsored transaction may have been submitted. Check your activity before trying again.", code: "may_have_broadcast", detail };
+  }
+  return { status: 503, message: "This is a problem on our side. Nothing was sent. Please try again in a few minutes.", code: "network_unavailable", detail };
+}
+
 export function classifyPaymasterError(err: unknown, stage: "build" | "execute" = "build"): PaymasterErrorResult {
   const text =
     err instanceof Error
@@ -38,11 +49,14 @@ export function classifyPaymasterError(err: unknown, stage: "build" | "execute" 
       : typeof err === "object" && err !== null
         ? JSON.stringify(err)
         : String(err ?? "");
-  const detail = redactUrls(text).slice(0, 1500);
+  // The library puts the whole request first and the reason last.
+  const detail = redactUrls(text).slice(-1500);
 
   if (text.includes("AVNU_PAYMASTER_API_KEY")) {
     return { status: 503, message: "Gas sponsorship is not configured", code: "sponsor_unavailable", detail };
   }
+
+  if (PAYMASTER_LOST_ITS_NODE.test(text)) return outage(stage, detail);
 
   if (text.includes("ENTRYPOINT_NOT_FOUND")) {
     return {
@@ -60,10 +74,27 @@ export function classifyPaymasterError(err: unknown, stage: "build" | "execute" 
     return { status: 422, message: "The transaction could not be executed as submitted", code: "not_executable", detail };
   }
 
-  if (stage === "execute") {
-    return { status: 502, message: "The sponsored transaction may have been submitted. Check your activity before trying again.", code: "may_have_broadcast", detail };
+  return outage(stage, detail);
+}
+
+const BUILD_RETRY_DELAYS_MS = [500, 1500];
+const BUILD_RETRY_WINDOW_MS = 8000;
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Building sends nothing, so it is safe to try again while the paymaster is failing. */
+export async function buildWithRetry(client: PaymasterClient, request: unknown, sleep: (ms: number) => Promise<void> = wait): Promise<unknown> {
+  const started = Date.now();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.buildTransaction(request, SPONSORED);
+    } catch (err) {
+      const delay = BUILD_RETRY_DELAYS_MS[attempt];
+      const temporary = classifyPaymasterError(err).code === "network_unavailable";
+      if (!temporary || delay === undefined || Date.now() - started > BUILD_RETRY_WINDOW_MS) throw err;
+      log.warn({ err, attempt: attempt + 1 }, "paymaster unavailable, building again");
+      await sleep(delay);
+    }
   }
-  return { status: 502, message: "Gas sponsorship is temporarily unavailable", code: "sponsor_unavailable", detail };
 }
 
 export function txHashOf(result: unknown): string {
@@ -94,9 +125,8 @@ export async function executeOwnSponsoredInvoke(
   clientFactory: () => PaymasterClient = defaultClient,
 ): Promise<string> {
   const client = clientFactory();
-  const prepared = (await client.buildTransaction(
+  const prepared = (await buildWithRetry(client,
     { type: "invoke", invoke: { userAddress: input.userAddress, calls: input.calls } },
-    SPONSORED,
   )) as { typed_data: unknown };
   const result = await client.executeTransaction(
     {
@@ -124,9 +154,8 @@ export async function buildSponsoredInvoke(
     return { status: 400, body: { error: "userAddress and a non-empty calls array are required", code: "invalid_request" } };
   }
   try {
-    const prepared = (await deps.clientFactory().buildTransaction(
+    const prepared = (await buildWithRetry(deps.clientFactory(),
       { type: "invoke", invoke: { userAddress: body.userAddress, calls: body.calls } },
-      SPONSORED,
     )) as { typed_data: unknown };
     return { status: 200, body: { typedData: prepared.typed_data } };
   } catch (err) {
