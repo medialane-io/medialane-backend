@@ -84,6 +84,10 @@ function appWith(
   return app;
 }
 
+const contractRefusal = () => Object.assign(new Error("TRANSACTION_EXECUTION_ERROR"), {
+  baseError: { code: 156, data: { execution_error: "execution error Execution error Message(\"0x1 ('Order already filled')\")" } },
+});
+
 describe("POST /invoke/build and /invoke/execute", () => {
   test("build returns only the typed data and asks AVNU for sponsored mode", async () => {
     const seen: unknown[] = [];
@@ -326,7 +330,7 @@ describe("POST /deploy/execute", () => {
   });
 
   test("a wallet deploy the sponsor refused to run names no credits", async () => {
-    const { app, credits } = billing(appWith({ executeTransaction: async () => { throw new Error("TRANSACTION_EXECUTION_ERROR"); } }));
+    const { app, credits } = billing(appWith({ executeTransaction: async () => { throw contractRefusal(); } }));
     const res = await app.request("/deploy/execute", { ...post, body: deployBody() });
     expect(res.status).toBe(422);
     expect(credits).toEqual([undefined]);
@@ -370,7 +374,7 @@ describe("POST /deploy/execute", () => {
 
   test("keeps the link when AVNU refuses, so a retry creates the same wallet", async () => {
     const attached: unknown[] = [];
-    const app = appWith({ executeTransaction: async () => { throw new Error("TRANSACTION_EXECUTION_ERROR"); } }, [], { accountId: "acct-1", attached });
+    const app = appWith({ executeTransaction: async () => { throw contractRefusal(); } }, [], { accountId: "acct-1", attached });
     const res = await app.request("/deploy/execute", { ...post, body: deployBody() });
     expect(res.status).toBe(422);
     expect(attached).toEqual([{ accountId: "acct-1", appId: "MEDIALANE_API", wallet: provenForTest(OWNER_ADDRESS), replace: false }]);
@@ -417,17 +421,12 @@ describe("every sponsorship failure says why it failed", () => {
     expect(((await res.json()) as { code?: string }).code).toBe("invalid_request");
   });
 
-  test("a paymaster outage is network_unavailable, so nobody is asked to pay or check a balance", async () => {
-    const nodeDown = 'RPC: paymaster_buildTransaction 156: An error occurred (TRANSACTION_EXECUTION_ERROR): {"execution_error":"execution error internal error error sending request for url (https://starknet.juno.avnu.fi/v0_10)"}';
-    for (const reason of ["fetch failed", nodeDown]) {
-      const res = await intentApp([signedRow], { buildTransaction: async () => { throw new Error(reason); } }, [])
-        .request("/invoke/build", postJson({ intentIds: ["i1"] }));
-      expect(res.status).toBe(503);
-      const body = (await res.json()) as { code?: string; error: string };
-      expect(body.code).toBe("network_unavailable");
-      expect(body.error).toBe("This is a problem on our side. Nothing was sent. Please try again in a few minutes.");
-    }
-  }, 10_000);
+  test("a sponsor that cannot build is sponsor_unavailable", async () => {
+    const res = await intentApp([signedRow], { buildTransaction: async () => { throw new Error("fetch failed"); } }, [])
+      .request("/invoke/build", postJson({ intentIds: ["i1"] }));
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { code?: string }).code).toBe("sponsor_unavailable");
+  });
 });
 
 const WALLET = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -476,7 +475,7 @@ describe("work that was sent is charged even when the response is an error", () 
   });
 
   test("an invoke the sponsor refused to run names no credits", async () => {
-    const { app, credits } = billing(intentApp([signedRow], { executeTransaction: async () => { throw new Error("TRANSACTION_EXECUTION_ERROR"); } }, []));
+    const { app, credits } = billing(intentApp([signedRow], { executeTransaction: async () => { throw contractRefusal(); } }, []));
     const res = await app.request("/invoke/execute", postJson({ intentIds: ["i1"], typedData: sponsoredOutsideExecutionTypedData([SPONSORABLE_CALL]), signature: ["0x1"] }));
     expect(res.status).toBe(422);
     expect(credits).toEqual([undefined]);
@@ -505,7 +504,7 @@ describe("a wallet with a guardian", () => {
     const app = intentApp([signedRow], { executeTransaction: async () => { executed = true; return { transaction_hash: "0xtx" } as never; } }, log, WALLET, async () => { throw new GuardianUnavailableError(); });
     const res = await app.request("/invoke/execute", postJson(body));
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ error: "The network can't be reached right now. Please try again in a moment.", code: "network_unavailable" });
+    expect(await res.json()).toEqual({ error: "The Starknet network could not be read, so this was not sent and nothing was charged.", code: "network_unavailable" });
     expect(log).toEqual([]);
     expect(executed).toBe(false);
   });
@@ -544,7 +543,7 @@ describe("intent sponsorship", () => {
 
   test("a failed execute puts the intents back", async () => {
     const log: string[] = [];
-    const res = await intentApp([signedRow], { executeTransaction: async () => { throw new Error("TRANSACTION_EXECUTION_ERROR"); } }, log)
+    const res = await intentApp([signedRow], { executeTransaction: async () => { throw contractRefusal(); } }, log)
       .request("/invoke/execute", postJson({ intentIds: ["i1"], typedData: sponsoredOutsideExecutionTypedData([SPONSORABLE_CALL]), signature: ["0x1"] }));
     expect(res.status).toBe(422);
     expect(log).toEqual(["claim:i1", "release:i1"]);

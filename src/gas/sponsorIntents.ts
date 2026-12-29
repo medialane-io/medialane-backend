@@ -55,7 +55,7 @@ export async function composeIntentCalls(
   }
   if (payer === "wallet") return { ok: true, calls };
   const known = await deps.known([...targets], wallet);
-  if ([...targets].some((t) => !known.has(t))) return { ok: false, unavailable: true, error: "These actions can't be sponsored" };
+  if ([...targets].some((t) => !known.has(t))) return { ok: false, unavailable: true, error: "Medialane pays network fees for its own contracts and the collections it lists. This action uses a contract outside them." };
   return { ok: true, calls };
 }
 

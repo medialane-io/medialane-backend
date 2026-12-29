@@ -56,7 +56,7 @@ describe("only known contracts are sponsored", () => {
 
   test("a call to a contract Medialane doesn't know is unavailable for sponsorship", async () => {
     const out = await composeIntentCalls(["i1"], { accountId: "app", wallet: W }, deps([row({ calls: [unknownCall] })]));
-    expect(out).toEqual({ ok: false, unavailable: true, error: "These actions can't be sponsored" });
+    expect(out).toEqual({ ok: false, unavailable: true, error: "Medialane pays network fees for its own contracts and the collections it lists. This action uses a contract outside them." });
   });
 
   test("swap calls built from the AVNU quote are trusted, but the approved token must be known", async () => {
