@@ -5,7 +5,7 @@ import { env } from "../config/env.js";
 import { toIntentCall } from "../orchestrator/intent/calls.js";
 import { guardianPubkeyWith } from "../utils/guardianKey.js";
 import { createLogger } from "../utils/logger.js";
-import { buildWithRetry, classifyPaymasterError, type PaymasterClient } from "./paymaster.js";
+import { classifyPaymasterError, SPONSORED, type PaymasterClient } from "./paymaster.js";
 
 const log = createLogger("gas:deployment");
 
@@ -36,7 +36,7 @@ export async function buildDeployment(
   const calls = deploymentCalls(body.ownerAddress);
 
   try {
-    const prepared = (await buildWithRetry(deps.clientFactory(),
+    const prepared = (await deps.clientFactory().buildTransaction(
       {
         type: "deploy_and_invoke",
         deployment: {
@@ -51,6 +51,7 @@ export async function buildDeployment(
           calls,
         },
       },
+      SPONSORED,
     )) as { typed_data: unknown; deployment: unknown };
 
     return { status: 200, body: { typedData: prepared.typed_data, deployment: prepared.deployment, calls } };

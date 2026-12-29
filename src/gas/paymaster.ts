@@ -31,70 +31,52 @@ export function redactUrls(text: string): string {
   return text.replace(/https?:\/\/[^\s"'<>]+/g, "[url]");
 }
 
-/** The paymaster reports losing its own node as if the transaction had failed. */
-const PAYMASTER_LOST_ITS_NODE = /error sending request for url/i;
+const EXECUTION_ERROR = 156;
+const SUBMISSION_UNCERTAIN = 171;
+const CONTRACT_REFUSAL = /\b(Nested|Message)\(|Transaction execution has failed/;
+const WRAPPER_REASONS = /multicall-failed|ENTRYPOINT_FAILED|unwrap failed/i;
 
-/** `network_unavailable` and not `sponsor_unavailable`: the latter makes apps ask the user to pay the gas. */
-function outage(stage: "build" | "execute", detail: string): PaymasterErrorResult {
-  if (stage === "execute") {
-    return { status: 502, message: "The sponsored transaction may have been submitted. Check your activity before trying again.", code: "may_have_broadcast", detail };
-  }
-  return { status: 503, message: "This is a problem on our side. Nothing was sent. Please try again in a few minutes.", code: "network_unavailable", detail };
+const UNAVAILABLE = "AVNU, the service that pays network fees for Medialane, is not working right now. Nothing was sent and nothing was charged. Actions are free again as soon as it is back.";
+const NOT_CONFIGURED = "Fee payment is not configured on Medialane, so the network fee could not be covered. Nothing was sent and nothing was charged.";
+const MAY_HAVE_BROADCAST = "This may already have gone through. Check Activity before repeating it, so it does not happen twice.";
+const NOT_DEPLOYED = "The account is not deployed yet: Media Wallet is still being set up. Nothing was sent and nothing was charged.";
+const BALANCE_TOO_LOW = "The wallet balance is lower than the amount this needs. Nothing was sent and nothing was charged.";
+
+function paymasterAnswer(err: unknown): { code: number; reason: string } | null {
+  const answer = (err as { baseError?: { code?: unknown; data?: unknown } } | null | undefined)?.baseError;
+  if (typeof answer?.code !== "number" || answer.code <= 0) return null;
+  const reason = (answer.data as { execution_error?: unknown } | null | undefined)?.execution_error ?? "";
+  return { code: answer.code, reason: typeof reason === "string" ? reason : `Nested(${JSON.stringify(reason)})` };
+}
+
+function refusalMessage(reason: string): string {
+  const reasons = [...reason.matchAll(/\('([^']+)'\)/g)].map((match) => match[1]!).filter((text) => !WRAPPER_REASONS.test(text));
+  const last = reasons.at(-1);
+  return `The contract refused this action${last ? ` with the reason "${last}"` : ""}. Nothing was sent and nothing was charged.`;
 }
 
 export function classifyPaymasterError(err: unknown, stage: "build" | "execute" = "build"): PaymasterErrorResult {
-  const text =
-    err instanceof Error
-      ? `${err.message}`
-      : typeof err === "object" && err !== null
-        ? JSON.stringify(err)
-        : String(err ?? "");
-  // The library puts the whole request first and the reason last.
+  const text = err instanceof Error ? err.message : typeof err === "object" && err !== null ? JSON.stringify(err) : String(err ?? "");
   const detail = redactUrls(text).slice(-1500);
 
   if (text.includes("AVNU_PAYMASTER_API_KEY")) {
-    return { status: 503, message: "Gas sponsorship is not configured", code: "sponsor_unavailable", detail };
+    return { status: 503, message: NOT_CONFIGURED, code: "sponsor_unavailable", detail };
   }
 
-  if (PAYMASTER_LOST_ITS_NODE.test(text)) return outage(stage, detail);
-
-  if (text.includes("ENTRYPOINT_NOT_FOUND")) {
-    return {
-      status: 422,
-      message: "The account is not deployed yet, so it cannot sign a sponsored transaction",
-      code: "account_not_deployed",
-      detail,
-    };
+  const answer = paymasterAnswer(err);
+  if (stage === "execute" && (!answer || answer.code === SUBMISSION_UNCERTAIN)) {
+    return { status: 502, message: MAY_HAVE_BROADCAST, code: "may_have_broadcast", detail };
   }
 
-  if (text.includes("TRANSACTION_EXECUTION_ERROR") || text.includes("execution_error")) {
-    if (/insufficient balance|u256_sub overflow/i.test(text)) {
-      return { status: 422, message: "The account balance does not cover this transaction", code: "insufficient_balance", detail };
+  if (answer?.code === EXECUTION_ERROR && CONTRACT_REFUSAL.test(answer.reason)) {
+    if (answer.reason.includes("ENTRYPOINT_NOT_FOUND")) return { status: 422, message: NOT_DEPLOYED, code: "account_not_deployed", detail };
+    if (/insufficient balance|u256_sub overflow/i.test(answer.reason)) {
+      return { status: 422, message: BALANCE_TOO_LOW, code: "insufficient_balance", detail };
     }
-    return { status: 422, message: "The transaction could not be executed as submitted", code: "not_executable", detail };
+    return { status: 422, message: refusalMessage(answer.reason), code: "not_executable", detail };
   }
 
-  return outage(stage, detail);
-}
-
-const BUILD_RETRY_DELAYS_MS = [500, 1500];
-const BUILD_RETRY_WINDOW_MS = 8000;
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/** Building sends nothing, so it is safe to try again while the paymaster is failing. */
-export async function buildWithRetry(client: PaymasterClient, request: unknown, sleep: (ms: number) => Promise<void> = wait): Promise<unknown> {
-  const started = Date.now();
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await client.buildTransaction(request, SPONSORED);
-    } catch (err) {
-      const delay = BUILD_RETRY_DELAYS_MS[attempt];
-      const temporary = classifyPaymasterError(err).code === "network_unavailable";
-      if (!temporary || delay === undefined || Date.now() - started > BUILD_RETRY_WINDOW_MS) throw err;
-      log.warn({ err, attempt: attempt + 1 }, "paymaster unavailable, building again");
-      await sleep(delay);
-    }
-  }
+  return { status: 503, message: UNAVAILABLE, code: "sponsor_unavailable", detail };
 }
 
 export function txHashOf(result: unknown): string {
@@ -125,8 +107,9 @@ export async function executeOwnSponsoredInvoke(
   clientFactory: () => PaymasterClient = defaultClient,
 ): Promise<string> {
   const client = clientFactory();
-  const prepared = (await buildWithRetry(client,
+  const prepared = (await client.buildTransaction(
     { type: "invoke", invoke: { userAddress: input.userAddress, calls: input.calls } },
+    SPONSORED,
   )) as { typed_data: unknown };
   const result = await client.executeTransaction(
     {
@@ -154,8 +137,9 @@ export async function buildSponsoredInvoke(
     return { status: 400, body: { error: "userAddress and a non-empty calls array are required", code: "invalid_request" } };
   }
   try {
-    const prepared = (await buildWithRetry(deps.clientFactory(),
+    const prepared = (await deps.clientFactory().buildTransaction(
       { type: "invoke", invoke: { userAddress: body.userAddress, calls: body.calls } },
+      SPONSORED,
     )) as { typed_data: unknown };
     return { status: 200, body: { typedData: prepared.typed_data } };
   } catch (err) {

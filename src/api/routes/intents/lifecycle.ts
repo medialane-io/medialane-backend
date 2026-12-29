@@ -95,7 +95,7 @@ export function registerLifecycleRoutes(
       signature = holder ? await cosign(holder, intent.typedData, parsedBody.signature) : parsedBody.signature;
     } catch (err) {
       if (!(err instanceof GuardianUnavailableError)) throw err;
-      return c.json({ error: "The network can't be reached right now. Please try again in a moment." }, 503);
+      return c.json({ error: "The Starknet network could not be read, so this was not sent and nothing was charged." }, 503);
     }
 
     let proof: VerifyResult;
@@ -112,7 +112,7 @@ export function registerLifecycleRoutes(
         return c.json({ error: NOT_THE_REQUESTERS_SIGNATURE }, 403);
       }
       log.warn({ err, id, requester: intent.requester }, "Intent signature refused: the chain could not be read");
-      return c.json({ error: "The network can't be reached right now. Please try again in a moment." }, 503);
+      return c.json({ error: "The Starknet network could not be read, so this was not sent and nothing was charged." }, 503);
     }
 
     if (signatureIsRefused(proof)) {

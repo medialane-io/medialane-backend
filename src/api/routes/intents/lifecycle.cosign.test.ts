@@ -53,7 +53,7 @@ describe("signing an intent while the wallet's guardian cannot be read", () => {
       body: JSON.stringify({ signature: ["0x1", "0x2"] }),
     });
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ error: "The network can't be reached right now. Please try again in a moment." });
+    expect(await res.json()).toEqual({ error: "The Starknet network could not be read, so this was not sent and nothing was charged." });
     expect(updates).toEqual([]);
   });
 });

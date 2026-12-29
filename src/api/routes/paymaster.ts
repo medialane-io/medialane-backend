@@ -28,7 +28,7 @@ const log = createLogger("routes:paymaster");
 const REPLACEMENT_LIMIT = { error: "Please try again tomorrow", code: "wallet_replacement_limit" } as const;
 const INTENTS_REQUIRED = { error: "Sponsorship needs intents", code: "sponsor_unavailable" } as const;
 
-const NETWORK_UNAVAILABLE = { error: "The network can't be reached right now. Please try again in a moment.", code: "network_unavailable" } as const;
+const NETWORK_UNAVAILABLE = { error: "The Starknet network could not be read, so this was not sent and nothing was charged.", code: "network_unavailable" } as const;
 const WRONG_SIGNATURE = { error: "That signature is not for these actions", code: "invalid_request" } as const;
 const ALREADY_SENT = { error: "These actions are already on their way", code: "invalid_request" } as const;
 const SIGNATURE_PART = /^(0x[0-9a-fA-F]{1,64}|[0-9]{1,78})$/;
