@@ -391,10 +391,10 @@ describe("POST /deploy/execute", () => {
 });
 
 describe("upstream failures", () => {
-  test("a paymaster error becomes a 502, not an unhandled throw", async () => {
+  test("a paymaster error becomes a 503, not an unhandled throw", async () => {
     const res = await intentApp([signedRow], { buildTransaction: async () => { throw new Error("paymaster down"); } }, [])
       .request("/invoke/build", postJson({ intentIds: ["i1"] }));
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(503);
   });
 });
 
@@ -417,12 +417,17 @@ describe("every sponsorship failure says why it failed", () => {
     expect(((await res.json()) as { code?: string }).code).toBe("invalid_request");
   });
 
-  test("a sponsor that cannot build is sponsor_unavailable", async () => {
-    const res = await intentApp([signedRow], { buildTransaction: async () => { throw new Error("fetch failed"); } }, [])
-      .request("/invoke/build", postJson({ intentIds: ["i1"] }));
-    expect(res.status).toBe(502);
-    expect(((await res.json()) as { code?: string }).code).toBe("sponsor_unavailable");
-  });
+  test("a paymaster outage is network_unavailable, so nobody is asked to pay or check a balance", async () => {
+    const nodeDown = 'RPC: paymaster_buildTransaction 156: An error occurred (TRANSACTION_EXECUTION_ERROR): {"execution_error":"execution error internal error error sending request for url (https://starknet.juno.avnu.fi/v0_10)"}';
+    for (const reason of ["fetch failed", nodeDown]) {
+      const res = await intentApp([signedRow], { buildTransaction: async () => { throw new Error(reason); } }, [])
+        .request("/invoke/build", postJson({ intentIds: ["i1"] }));
+      expect(res.status).toBe(503);
+      const body = (await res.json()) as { code?: string; error: string };
+      expect(body.code).toBe("network_unavailable");
+      expect(body.error).toBe("This is a problem on our side. Nothing was sent. Please try again in a few minutes.");
+    }
+  }, 10_000);
 });
 
 const WALLET = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
