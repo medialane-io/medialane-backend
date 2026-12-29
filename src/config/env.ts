@@ -44,6 +44,10 @@ const envSchema = z.object({
     .default("info"),
   MAIL_RELAY_SECRET: z.string().default(""),
   IO_APP_URL: z.string().default("https://medialane.io").transform((url) => url.replace(/\/$/, "")),
+  CREDIT_ORDERS_EMAIL: z.union([z.literal(""), z.email()]).default(""),
+  PIX_KEY: z.string().max(77).default(""),
+  PIX_NAME: z.string().default(""),
+  PIX_CITY: z.string().default(""),
   MAIL_RELAY_URL: z.string().default("").transform((url) => url.replace(/\/$/, "")),
 });
 
