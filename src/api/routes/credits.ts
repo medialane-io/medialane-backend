@@ -4,7 +4,8 @@ import type { AppEnv } from "../../types/hono.js";
 import { env } from "../../config/env.js";
 import prisma from "../../db/client.js";
 import { brlPrice, readBrlRate } from "../../payments/brl.js";
-import { newReference, placeCreditOrder, type CreditOrder, type CreditOrderDeps, type CreditOrderInput } from "../../payments/creditOrder.js";
+import { placeCreditOrder, type CreditOrder, type CreditOrderDeps, type CreditOrderInput } from "../../payments/creditOrder.js";
+import { newOrderReference } from "../../payments/orderReference.js";
 import { normalizeTaxId } from "../../payments/taxId.js";
 import { getCurrentEmailIdentity } from "../../utils/emailVerification.js";
 import { sendEmail } from "../../utils/mailer.js";
@@ -69,7 +70,7 @@ const orderDeps: CreditOrderDeps = {
     return { publicId: account.publicId, email: email?.email ?? null };
   },
   send: sendEmail,
-  newReference,
+  newReference: newOrderReference,
 };
 
 const creditsRoutes = new Hono<AppEnv>();
