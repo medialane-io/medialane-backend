@@ -76,7 +76,7 @@ describe.skipIf(!databaseUrl)("private subscriptions against Postgres", () => {
     expect(refused.status).toBe(403);
     expect(refused.text).not.toContain("secret");
 
-    // Only the artist hands out passes, edits, or sees the details.
+    // Only the creator hands out passes, edits, or sees the details.
     expect((await call("POST", `/${id}/passes`, "ps-bia", { subscriber: "0xf" })).status).toBe(404);
     const { pass } = (await call("POST", `/${id}/passes`, "ps-ana", { subscriber: "0xf", days: 7 })).data;
     expect((await call("POST", `/${id}/open`, undefined, { ...signed, pass })).status).toBe(200);
