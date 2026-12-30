@@ -7,6 +7,7 @@ const RECORDS = [
   "ApiCredits", "ApiKey", "Payment", "FundingIntent",
   "TransactionIntent", "Comment", "Report", "RemixOffer", "UsernameClaim",
   "CollectionSlugClaim", "CollectionClaim", "CollectionProfile", "HiddenCreator",
+  "PrivateSubscription",
 ];
 
 const PROJECTIONS = [

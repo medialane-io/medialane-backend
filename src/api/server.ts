@@ -33,6 +33,7 @@ import tickets from "./routes/tickets-onchain.js";
 import club from "./routes/club-onchain.js";
 import rpcProxy from "./routes/rpc.js";
 import paymasterProxy from "./routes/paymaster.js";
+import privateSubscriptions from "./routes/private-subscriptions.js";
 import swapProxy from "./routes/swap.js";
 import coins from "./routes/coins.js";
 import chainReads from "./routes/chain-reads.js";
@@ -94,6 +95,7 @@ export function createApp(): Hono<AppEnv> {
   app.route("/v1/paymaster", paymasterProxy());
   app.route("/v1/swap", swapProxy());
   app.route("/v1/sponsorship", sponsorship);
+  app.route("/v1/private-subscriptions", privateSubscriptions);
   app.route("/v1/rewards", rewards);
 
   app.notFound((c) => c.json({ error: "Not found" }, 404));
