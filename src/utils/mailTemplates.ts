@@ -1,10 +1,12 @@
-import type { BoletoPayer } from "../payments/creditOrder.js";
+import type { BoletoPayer } from "../deposits/brlDeposit.js";
 
-export interface CreditOrderEmail {
+export interface BrlDepositEmail {
   method: "pix" | "boleto";
   reference: string;
-  credits: number;
+  totalCentavos: number;
   centavos: number;
+  brlRate: number;
+  wallet: string;
   publicId: string;
   accountEmail: string | null;
   payer: BoletoPayer | null;
@@ -23,7 +25,7 @@ export type TemplateRequest =
   | { template: "guardian-escape-triggered"; data: { walletAddress: string; readyAt: Date } }
   | { template: "guardian-escape-completed"; data: { walletAddress: string } }
   | { template: "support-request"; data: { accountEmail: string | null; wallets: { address: string; active: boolean }[]; message: string | null } }
-  | { template: "credit-order"; data: CreditOrderEmail };
+  | { template: "brl-deposit"; data: BrlDepositEmail };
 
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -146,12 +148,14 @@ function supportRequest(data: { accountEmail: string | null; wallets: { address:
   return { subject: "Support request", html, text: htmlToText(html) };
 }
 
-function creditOrder(data: CreditOrderEmail): RenderedEmail {
+function brlDeposit(data: BrlDepositEmail): RenderedEmail {
   const title = `${data.method === "pix" ? "Pix" : "Boleto"} ${data.reference}`;
-  const amount = `R$ ${(data.centavos / 100).toFixed(2).replace(".", ",")}`;
+  const reais = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace(".", ",")}`;
+  const total = reais(data.totalCentavos);
   const rows: [string, string][] = [
-    ["Amount", amount],
-    ["Credits", String(data.credits)],
+    ["To receive", total],
+    ["To convert", `${reais(data.centavos)} (US$ ${(data.centavos / 100 / data.brlRate).toFixed(2)})`],
+    ["Wallet", data.wallet],
     ["Account", data.publicId],
     ["Account email", data.accountEmail ?? "none"],
   ];
@@ -163,22 +167,19 @@ function creditOrder(data: CreditOrderEmail): RenderedEmail {
       ["CEP", data.payer.postalCode],
     );
   }
-  const command = `bun run credits:grant:prod ${data.publicId} ${data.credits} "${title}"`;
   const html = layout(
     `
       <h1 style="margin:0 0 16px;font-size:20px;">${title}</h1>
-      ${rows.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px;"><strong>${label}:</strong> ${escapeHtml(value)}</p>`).join("")}
-      <p style="margin:16px 0 4px;font-size:14px;">After the payment is in the bank account:</p>
-      <div style="background:#f6f7f9;border-radius:16px;padding:20px 24px;font-size:13px;font-family:monospace;">${escapeHtml(command)}</div>`,
+      ${rows.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px;"><strong>${label}:</strong> ${escapeHtml(value)}</p>`).join("")}`,
     data.method === "boleto" && data.accountEmail ? "Reply to this email to send the boleto." : "",
   );
-  return { subject: `${title}: ${amount}`, html, text: htmlToText(html) };
+  return { subject: `${title}: ${total}`, html, text: htmlToText(html) };
 }
 
 export function renderTemplate(request: TemplateRequest, appUrl: string): RenderedEmail {
   switch (request.template) {
-    case "credit-order":
-      return creditOrder(request.data);
+    case "brl-deposit":
+      return brlDeposit(request.data);
     case "support-request":
       return supportRequest(request.data);
     case "verification-code":

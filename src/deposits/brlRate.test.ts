@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { centavosForCredits, createBrlRateReader } from "./brl";
+import { createBrlRateReader, feeCentavos } from "./brlRate";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -19,9 +19,8 @@ function reader(answers: (() => Response)[]) {
 const ptax = (rate: number) => () => Response.json({ value: [{ cotacaoVenda: rate }] });
 const down = () => new Response("", { status: 503 });
 
-test("an order costs one US cent per credit plus five dollars, at the given rate", () => {
-  expect(centavosForCredits(1000, 5.6691)).toBe(5669 + 2835);
-  expect(centavosForCredits(5000, 5.6691)).toBe(28346 + 2835);
+test("the fee is five dollars at the given rate", () => {
+  expect(feeCentavos(5.6691)).toBe(2835);
 });
 
 test("reads the latest selling rate of the last ten days and keeps it for an hour", async () => {
