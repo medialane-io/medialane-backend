@@ -4,36 +4,20 @@ import type { AppEnv } from "../../types/hono.js";
 import { env } from "../../config/env.js";
 import prisma from "../../db/client.js";
 import { feeCentavos, readBrlRate } from "../../deposits/brlRate.js";
-import { requestBrlDeposit, type BrlDeposit, type BrlDepositDeps, type BrlDepositInput } from "../../deposits/brlDeposit.js";
+import { requestBrlDeposit, type BrlDeposit, type BrlDepositDeps } from "../../deposits/brlDeposit.js";
 import { newReference } from "../../deposits/reference.js";
-import { normalizeTaxId } from "../../deposits/taxId.js";
 import { accountWallet } from "../../utils/account.js";
 import { getCurrentEmailIdentity } from "../../utils/emailVerification.js";
 import { sendEmail } from "../../utils/mailer.js";
-import { badRequest, httpError } from "../http/errors.js";
+import { httpError } from "../http/errors.js";
 import { validated } from "../http/validate.js";
 import { portalSubject } from "../middleware/portalSubject.js";
 
-const centavos = z.number().int().min(100);
-const text = (max: number) => z.string().trim().min(1).max(max);
-
-const brlBody = z.discriminatedUnion("method", [
-  z.object({ method: z.literal("pix"), centavos }),
-  z.object({
-    method: z.literal("boleto"),
-    centavos,
-    payer: z.object({
-      name: text(120),
-      taxId: text(20),
-      address: text(200),
-      postalCode: z.string().transform((value) => value.replace(/\D/g, "")).pipe(z.string().length(8)),
-    }),
-  }),
-]);
+const brlBody = z.object({ centavos: z.number().int().min(100) });
 
 export interface DepositRouteDeps {
   brlRate: () => Promise<number | null>;
-  requestBrl: (accountId: string, deposit: BrlDepositInput) => Promise<BrlDeposit>;
+  requestBrl: (accountId: string, centavos: number) => Promise<BrlDeposit>;
 }
 
 export function createDepositRoutes(deps: DepositRouteDeps): Hono<AppEnv> {
@@ -46,13 +30,8 @@ export function createDepositRoutes(deps: DepositRouteDeps): Hono<AppEnv> {
   });
 
   app.post("/brl", validated("json", brlBody), async (c) => {
-    const deposit = c.req.valid("json");
-    if (deposit.method === "boleto") {
-      const taxId = normalizeTaxId(deposit.payer.taxId);
-      if (!taxId) throw badRequest("Check the CPF or CNPJ.");
-      deposit.payer.taxId = taxId;
-    }
-    return c.json({ data: await deps.requestBrl(c.get("account").id, deposit) }, 201);
+    const { centavos } = c.req.valid("json");
+    return c.json({ data: await deps.requestBrl(c.get("account").id, centavos) }, 201);
   });
 
   return app;
@@ -77,6 +56,6 @@ const brlDeps: BrlDepositDeps = {
 
 const depositRoutes = new Hono<AppEnv>();
 depositRoutes.use("*", portalSubject);
-depositRoutes.route("/", createDepositRoutes({ brlRate: readBrlRate, requestBrl: (accountId, deposit) => requestBrlDeposit(brlDeps, accountId, deposit) }));
+depositRoutes.route("/", createDepositRoutes({ brlRate: readBrlRate, requestBrl: (accountId, centavos) => requestBrlDeposit(brlDeps, accountId, centavos) }));
 
 export default depositRoutes;

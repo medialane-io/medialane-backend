@@ -103,19 +103,12 @@ describe("the deposit email", () => {
   const order = { reference: "MLAB12CD34", totalCentavos: 12_835, centavos: 10_000, brlRate: 5.6691, wallet: ADDRESS, publicId: "pub1", accountEmail: "a@b.co" };
 
   test("gives the amount to receive, the amount to convert and the wallet in full", () => {
-    const { subject, text } = render({ template: "brl-deposit", data: { ...order, method: "pix", payer: null } });
+    const { subject, text } = render({ template: "brl-deposit", data: order });
     expect(subject).toBe("Pix MLAB12CD34: R$ 128,35");
     expect(text).toContain("R$ 128,35");
     expect(text).toContain("R$ 100,00");
     expect(text).toContain("a@b.co");
     expect(text).toContain("US$ 17.64");
     expect(text).toContain(ADDRESS);
-  });
-
-  test("a boleto carries the payer's details as text, never as markup", () => {
-    const payer = { name: "<b>Ana</b>", taxId: "52998224725", address: "Rua A, 1", postalCode: "01310100" };
-    const { html, text } = render({ template: "brl-deposit", data: { ...order, method: "boleto", payer } });
-    expect(html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
-    for (const value of ["52998224725", "Rua A, 1", "01310100"]) expect(text).toContain(value);
   });
 });
