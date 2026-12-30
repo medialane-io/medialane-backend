@@ -104,8 +104,14 @@ export const productionCosign: Cosign = (holder, typedData, ownerSignature) =>
 export const productionCosignHash = (holder: HeldWallet, messageHash: string, ownerSignature: string[]): Promise<string[]> =>
   cosignHash(productionDeps(), holder.address, messageHash, ownerSignature);
 
+/** Checks any wallet's signature of a message this server built. The co-signature is used for the check and never returned. */
+export async function verifySignerCosigned(input: { address: string; typedData: unknown; signature: string[] }): Promise<VerifyResult> {
+  const { address, typedData } = input;
+  const signature = await cosign(productionDeps(), address, typedData, input.signature);
+  return verifyWalletSignature({ chain: "STARKNET", address, typedData, signature });
+}
+
 export async function verifyPayerSignature(input: { intentId: string; payer: string; signature: string[] }): Promise<VerifyResult> {
   const typedData = fundingTypedData({ intentId: input.intentId, payer: input.payer });
-  const signature = await cosign(productionDeps(), input.payer, typedData, input.signature);
-  return verifyWalletSignature({ chain: "STARKNET", address: input.payer, typedData, signature });
+  return verifySignerCosigned({ address: input.payer, typedData, signature: input.signature });
 }

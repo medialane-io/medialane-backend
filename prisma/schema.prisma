@@ -668,7 +668,31 @@ model Account {
 
   apiCredits ApiCredits?
 
+  privateSubscriptions PrivateSubscription[]
+
   @@index([createdAt])
+}
+
+/// Who subscribes is never stored.
+model PrivateSubscription {
+  id               String   @id @default(cuid())
+  accountId        String
+  account          Account  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  title            String
+  description      String?
+  image            String?
+  contentTitle     String?
+  contentUrl       String
+  /// USDC base units.
+  price            BigInt
+  periodDays       Int
+  /// One per subscription, so a payment can't open two. Never shown publicly with the creator.
+  receivingAddress String   @unique
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([accountId])
 }
 
 enum NoticeStatus {

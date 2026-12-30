@@ -17,6 +17,7 @@ const PRICED_AS_A_PLAIN_READ = new Set([
   "/v1/stats", "/v1/events", "/v1/reports", "/v1/drops",
   "/v1/sponsorship", "/v1/rewards", "/v1/accounts", "/v1/business/provisioning",
   "/v1/business/issuance", "/v1/auth/email", "/v1/intents", "/v1/metadata",
+  "/v1/private-subscriptions",
 ]);
 
 describe("every mounted route has a pricing decision", () => {
