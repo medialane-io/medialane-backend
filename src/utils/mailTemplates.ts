@@ -1,3 +1,15 @@
+import type { BoletoPayer } from "../payments/creditOrder.js";
+
+export interface CreditOrderEmail {
+  method: "pix" | "boleto";
+  reference: string;
+  credits: number;
+  centavos: number;
+  publicId: string;
+  accountEmail: string | null;
+  payer: BoletoPayer | null;
+}
+
 export interface RenderedEmail {
   subject: string;
   html: string;
@@ -10,7 +22,8 @@ export type TemplateRequest =
   | { template: "guardian-set"; data: { walletAddress: string } }
   | { template: "guardian-escape-triggered"; data: { walletAddress: string; readyAt: Date } }
   | { template: "guardian-escape-completed"; data: { walletAddress: string } }
-  | { template: "support-request"; data: { accountEmail: string | null; wallets: { address: string; active: boolean }[]; message: string | null } };
+  | { template: "support-request"; data: { accountEmail: string | null; wallets: { address: string; active: boolean }[]; message: string | null } }
+  | { template: "credit-order"; data: CreditOrderEmail };
 
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -133,8 +146,39 @@ function supportRequest(data: { accountEmail: string | null; wallets: { address:
   return { subject: "Support request", html, text: htmlToText(html) };
 }
 
+function creditOrder(data: CreditOrderEmail): RenderedEmail {
+  const title = `${data.method === "pix" ? "Pix" : "Boleto"} ${data.reference}`;
+  const amount = `R$ ${(data.centavos / 100).toFixed(2).replace(".", ",")}`;
+  const rows: [string, string][] = [
+    ["Amount", amount],
+    ["Credits", String(data.credits)],
+    ["Account", data.publicId],
+    ["Account email", data.accountEmail ?? "none"],
+  ];
+  if (data.payer) {
+    rows.push(
+      ["Name", data.payer.name],
+      ["CPF/CNPJ", data.payer.taxId],
+      ["Address", data.payer.address],
+      ["CEP", data.payer.postalCode],
+    );
+  }
+  const command = `bun run credits:grant:prod ${data.publicId} ${data.credits} "${title}"`;
+  const html = layout(
+    `
+      <h1 style="margin:0 0 16px;font-size:20px;">${title}</h1>
+      ${rows.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px;"><strong>${label}:</strong> ${escapeHtml(value)}</p>`).join("")}
+      <p style="margin:16px 0 4px;font-size:14px;">After the payment is in the bank account:</p>
+      <div style="background:#f6f7f9;border-radius:16px;padding:20px 24px;font-size:13px;font-family:monospace;">${escapeHtml(command)}</div>`,
+    data.method === "boleto" && data.accountEmail ? "Reply to this email to send the boleto." : "",
+  );
+  return { subject: `${title}: ${amount}`, html, text: htmlToText(html) };
+}
+
 export function renderTemplate(request: TemplateRequest, appUrl: string): RenderedEmail {
   switch (request.template) {
+    case "credit-order":
+      return creditOrder(request.data);
     case "support-request":
       return supportRequest(request.data);
     case "verification-code":

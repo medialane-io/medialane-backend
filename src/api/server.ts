@@ -16,6 +16,7 @@ import metadata from "./routes/metadata.js";
 import prices from "./routes/prices.js";
 import search from "./routes/search.js";
 import portal from "./routes/portal.js";
+import credits from "./routes/credits.js";
 import { businessProvisioningRoutes } from "./routes/business-provisioning.js";
 import { issuanceRoutes } from "./routes/issuance.js";
 import { walletActivityRoutes } from "./routes/wallet-activity.js";
@@ -68,6 +69,7 @@ export function createApp(): Hono<AppEnv> {
   app.route("/v1/auth/email", authEmail);
 
   app.route("/v1/portal", portal);
+  app.route("/v1/credits", credits);
 
   app.route("/v1/orders", orders);
   app.route("/v1/tokens", tokens);

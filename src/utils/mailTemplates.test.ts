@@ -98,3 +98,22 @@ describe("the support request email", () => {
     expect(text).toContain("none");
   });
 });
+
+describe("the credit order email", () => {
+  const order = { reference: "MLAB12CD34", credits: 5000, centavos: 28346, publicId: "pub1", accountEmail: "a@b.co" };
+
+  test("gives the amount to look for and the command that adds the credits", () => {
+    const { subject, text } = render({ template: "credit-order", data: { ...order, method: "pix", payer: null } });
+    expect(subject).toBe("Pix MLAB12CD34: R$ 283,46");
+    expect(text).toContain("R$ 283,46");
+    expect(text).toContain("a@b.co");
+    expect(text).toContain('bun run credits:grant:prod pub1 5000 "Pix MLAB12CD34"');
+  });
+
+  test("a boleto carries the payer's details as text, never as markup", () => {
+    const payer = { name: "<b>Ana</b>", taxId: "52998224725", address: "Rua A, 1", postalCode: "01310100" };
+    const { html, text } = render({ template: "credit-order", data: { ...order, method: "boleto", payer } });
+    expect(html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
+    for (const value of ["52998224725", "Rua A, 1", "01310100"]) expect(text).toContain(value);
+  });
+});
