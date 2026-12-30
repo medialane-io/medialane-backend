@@ -1,7 +1,5 @@
-import type { BoletoPayer } from "../deposits/brlDeposit.js";
 
 export interface BrlDepositEmail {
-  method: "pix" | "boleto";
   reference: string;
   totalCentavos: number;
   centavos: number;
@@ -9,7 +7,6 @@ export interface BrlDepositEmail {
   wallet: string;
   publicId: string;
   accountEmail: string | null;
-  payer: BoletoPayer | null;
 }
 
 export interface RenderedEmail {
@@ -149,7 +146,7 @@ function supportRequest(data: { accountEmail: string | null; wallets: { address:
 }
 
 function brlDeposit(data: BrlDepositEmail): RenderedEmail {
-  const title = `${data.method === "pix" ? "Pix" : "Boleto"} ${data.reference}`;
+  const title = `Pix ${data.reference}`;
   const reais = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace(".", ",")}`;
   const total = reais(data.totalCentavos);
   const rows: [string, string][] = [
@@ -159,19 +156,11 @@ function brlDeposit(data: BrlDepositEmail): RenderedEmail {
     ["Account", data.publicId],
     ["Account email", data.accountEmail ?? "none"],
   ];
-  if (data.payer) {
-    rows.push(
-      ["Name", data.payer.name],
-      ["CPF/CNPJ", data.payer.taxId],
-      ["Address", data.payer.address],
-      ["CEP", data.payer.postalCode],
-    );
-  }
   const html = layout(
     `
       <h1 style="margin:0 0 16px;font-size:20px;">${title}</h1>
       ${rows.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px;"><strong>${label}:</strong> ${escapeHtml(value)}</p>`).join("")}`,
-    data.method === "boleto" && data.accountEmail ? "Reply to this email to send the boleto." : "",
+    "",
   );
   return { subject: `${title}: ${total}`, html, text: htmlToText(html) };
 }
