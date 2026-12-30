@@ -1,4 +1,3 @@
-import { randomInt } from "crypto";
 import type { EmailMessage } from "../utils/mailer.js";
 import { Refusal } from "../utils/refusal.js";
 import { centavosForCredits } from "./brl.js";
@@ -29,11 +28,6 @@ export interface CreditOrderDeps {
   send(message: EmailMessage): Promise<boolean>;
   newReference(): string;
 }
-
-const REFERENCE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-
-export const newReference = (): string =>
-  `ML${Array.from({ length: 8 }, () => REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)]).join("")}`;
 
 export async function placeCreditOrder(deps: CreditOrderDeps, accountId: string, order: CreditOrderInput): Promise<CreditOrder> {
   if (!deps.config) throw new Refusal(503, "Pix and boleto are not available right now.");
