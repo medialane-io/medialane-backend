@@ -11,7 +11,7 @@ import type { AppEnv } from "../../types/hono.js";
 import { accountWallet, ensureAccountForWallet } from "../../utils/account.js";
 import { callerApp } from "../../utils/caller.js";
 import { verifySignerCosigned } from "../../utils/guardianCosign.js";
-import { callRpc, normalizeAddress } from "../../utils/starknet.js";
+import { callRpc, isDeployed, normalizeAddress } from "../../utils/starknet.js";
 import { httpError, notFound } from "../http/errors.js";
 import { validated } from "../http/validate.js";
 import { identityAuth, type WalletEnv } from "../middleware/identityAuth.js";
@@ -147,7 +147,7 @@ export default createPrivateSubscriptionRoutes({
   canReceive: (address) => callRpc((provider) => canReceivePrivately(provider, STRK20_POOL_ADDRESS, address)),
   access: {
     passSecret: env.HMAC_KEY,
-    verifySigner: verifySignerCosigned,
+    verifySigner: async (input) => ((await isDeployed(input.address)) ? verifySignerCosigned(input) : { ok: false, reason: "not_deployed" }),
     readPayment: (recipient, proof) =>
       callRpc((provider) => verifyPrivatePayment(provider, { pool: STRK20_POOL_ADDRESS, token: USDC, recipient, proof })),
   },
