@@ -70,7 +70,7 @@ describe("a wallet linked from another app", () => {
   test("shows recovery as off, with no key to turn it on", async () => {
     expect(await recoveryStatus(linked().deps, "acc")).toEqual({
       status: 200,
-      body: { enabled: false, state: "none", readyAt: null, securityPeriod: null, newOwnerGuid: null, guardianPubkey: null },
+      body: { enabled: false, state: "none", readyAt: null, securityPeriod: null, newOwnerGuid: null, guardianPubkey: null, linked: true },
     });
   });
 

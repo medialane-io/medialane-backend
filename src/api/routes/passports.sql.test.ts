@@ -83,6 +83,13 @@ describe.skipIf(!databaseUrl)("passports, from chain events to the API", () => {
     expect((await get(`/?holder=${band}`)).data).toEqual([]);
   });
 
+  test("the list finds a passport by part of its name, in any case", async () => {
+    const names = async (query: string) => (await get(`?query=${encodeURIComponent(query)}`)).data.map((p: { name: string }) => p.name);
+    expect(await names("PORT 2")).toEqual(["Passport 2"]);
+    expect(await names("nothing like it")).toEqual([]);
+    expect((await names("  ")).length).toBe((await get("")).data.length);
+  });
+
   test("holders are listed with their progress, the fullest first", async () => {
     const { data, meta } = await get(`/${tour}/holders`);
     expect(data).toEqual([

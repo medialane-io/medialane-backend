@@ -80,7 +80,11 @@ const passports = new Hono<AppEnv>();
 passports.get("/", chainScope(), validated("query", pageQuery({ defaultLimit: 24 })), async (c) => {
   const chain = c.get("chain");
   const { page, limit } = c.req.valid("query");
-  const where: Prisma.PassportWhereInput = { chain, collection: visible };
+  const name = c.req.query("query")?.trim().slice(0, 100);
+  const where: Prisma.PassportWhereInput = {
+    chain,
+    collection: { ...visible, ...(name && { name: { contains: name, mode: "insensitive" as const } }) },
+  };
 
   const organizerRaw = c.req.query("organizer");
   const holderRaw = c.req.query("holder");

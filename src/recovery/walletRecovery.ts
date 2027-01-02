@@ -38,6 +38,8 @@ export interface RecoveryView {
   securityPeriod: number | null;
   newOwnerGuid: string | null;
   guardianPubkey: string | null;
+  /** The wallet came from another app, which is where its recovery is. */
+  linked?: true;
 }
 
 export type RecoveryOutcome =
@@ -68,7 +70,7 @@ function onView(escape: EscapeState, securityPeriod: number): RecoveryView {
 export async function recoveryStatus(deps: RecoveryDeps, accountId: string): Promise<RecoveryOutcome> {
   const walletAddress = await deps.walletOf(accountId);
   if (!walletAddress) return NO_WALLET;
-  if (await deps.walletIsLinked(accountId, walletAddress)) return { status: 200, body: offView(null) };
+  if (await deps.walletIsLinked(accountId, walletAddress)) return { status: 200, body: { ...offView(null), linked: true } };
   if (!(await deps.guardianIsOurs(walletAddress))) return { status: 200, body: offView(deps.guardianPubkeyOf(walletAddress)) };
   const [escape, period] = await Promise.all([deps.escapeOf(walletAddress), deps.securityPeriodOf(walletAddress)]);
   return { status: 200, body: onView(escape, period) };
