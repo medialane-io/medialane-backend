@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import { Hono } from "hono";
 import { typedData as starknetTypedData } from "starknet";
 import type { PrismaClient } from "@prisma/client";
@@ -8,6 +8,7 @@ import type { AppEnv } from "../../types/hono.js";
 const databaseUrl = process.env.SQL_TEST_DATABASE_URL;
 
 const key = generateStarkKeyPair();
+const other = generateStarkKeyPair();
 let ownersOnchain: string[] = [];
 
 /** Identity rows are never deleted, so every test has wallets of its own. */
@@ -22,10 +23,11 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
   const appId = "PASSPORT";
 
   beforeAll(async () => {
+    mock.module("../../auth/ownersOnchain.js", () => ({ ownersOnchain: async () => ownersOnchain }));
     const real = { ...(await import("../../auth/ownerKeyProof.js")) };
     mock.module("../../auth/ownerKeyProof.js", () => ({
       ...real,
-      ownerKeyProofDeps: (pubkey: string) => ({ verify: real.verifyOwnerKey(pubkey, async () => ownersOnchain), isDeployed: async () => true }),
+      ownerKeyProofDeps: (pubkey: string) => ({ verify: real.verifyOwnerKey(pubkey), isDeployed: async () => true }),
     }));
     prisma = (await import("../../db/client.js")).default;
     const users = (await import("./users.js")).default;
@@ -39,6 +41,8 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
     });
     app.route("/users", users);
   });
+
+  afterEach(() => void setSystemTime());
 
   beforeEach(() => {
     ownersOnchain = [computeOwnerGuid(key.publicKeyHex)];
@@ -63,11 +67,11 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
       })
     ).id;
 
-  async function link(session: string | null, over: Record<string, unknown> = {}) {
+  async function link(session: string | null, over: Record<string, unknown> = {}, signer = key) {
     const nonce = `nonce-${Date.now()}-${count++}`;
     await prisma.siwsNonce.create({ data: { walletAddress: WALLET, nonce, expiresAt: new Date(Date.now() + 60_000) } });
-    const signature = signWithPrivateKey(key.privateKeyHex, starknetTypedData.getMessageHash(siwsTypedData(WALLET, nonce), WALLET));
-    const body = { walletAddress: WALLET, nonce, signature, ownerPubkey: key.publicKeyHex, ...over };
+    const signature = signWithPrivateKey(signer.privateKeyHex, starknetTypedData.getMessageHash(siwsTypedData(WALLET, nonce), WALLET));
+    const body = { walletAddress: WALLET, nonce, signature, ownerPubkey: signer.publicKeyHex, ...over };
     const send = () =>
       app.request("/users/me/wallet/link", {
         method: "POST",
@@ -139,6 +143,59 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
     const { res } = await link(issue(id));
     expect(res.status).toBe(409);
     expect(await held(id)).toEqual([]);
+  });
+
+  const me = async (session: string) =>
+    ((await (await app.request("/users/me", { headers: { "x-account-session": session } })).json()) as { walletAddress: string | null }).walletAddress;
+  /** The check remembers a good answer for a minute. */
+  const aMinuteLater = () => setSystemTime(new Date(Date.now() + 61_000));
+
+  test("once the key is removed from the wallet, the account can no longer act as it", async () => {
+    const session = issue(await account());
+    await link(session);
+    expect(await me(session)).toBe(WALLET);
+    ownersOnchain = [computeOwnerGuid("0x123")];
+    aMinuteLater();
+    expect(await me(session)).toBeNull();
+    const current = await app.request("/users/me/wallet", { method: "POST", headers: { "x-account-session": session } });
+    expect(await current.json()).toEqual({ walletAddress: null });
+    const email = await app.request("/users/me/email", {
+      method: "POST", headers: { "x-account-session": session, "content-type": "application/json" }, body: JSON.stringify({ email: "a@example.com" }),
+    });
+    expect(email.status).toBe(409);
+  });
+
+  test("removing the key changes nothing for the account the wallet came from", async () => {
+    const first = issue(await account(WALLET, "MEDIALANE_IO"));
+    await link(issue(await account()));
+    ownersOnchain = [];
+    expect(await me(first)).toBe(WALLET);
+  });
+
+  test("after its key is removed, the account can link the wallet again with another key", async () => {
+    const session = issue(await account());
+    await link(session);
+    ownersOnchain = [];
+    aMinuteLater();
+    expect(await me(session)).toBeNull();
+    ownersOnchain = [computeOwnerGuid(key.publicKeyHex)];
+    expect((await link(session)).res.status).toBe(200);
+    expect(await me(session)).toBe(WALLET);
+  });
+
+  test("after its key is removed, the account can take another wallet without replacing anything", async () => {
+    const id = await account();
+    await link(issue(id));
+    const first = WALLET;
+    ownersOnchain = [];
+    aMinuteLater();
+    WALLET = newWallet();
+    ownersOnchain = [computeOwnerGuid(other.publicKeyHex)];
+    expect((await link(issue(id), {}, other)).res.status).toBe(200);
+    expect(await held(id)).toEqual([
+      { address: first, status: "INACTIVE", provider: "mediawallet-link" },
+      { address: WALLET, status: "ACTIVE", provider: "mediawallet-link" },
+    ]);
   });
 
   test("needs the account session", async () => {

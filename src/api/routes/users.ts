@@ -1,10 +1,11 @@
 import { Hono, type Context } from "hono";
+import { computeOwnerGuid } from "@medialane/sdk/starknet";
 import { z } from "zod";
 import { validated } from "../http/validate.js";
 import prisma from "../../db/client.js";
 import { identityAuth, identityAuthWalletOptional } from "../middleware/identityAuth.js";
 import { SIGN_IN_REQUIRED } from "../middleware/sessionRefusal.js";
-import { accountWallet, attachDeployedWallet, ensureAccountForWallet, LINKED_WALLET_PROVIDER, liveEmailWhere, replaceEmail, replaceWallet, WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
+import { attachLinkedWallet, ensureAccountForWallet, liveEmailWhere, replaceEmail, replaceWallet, usableWallet, WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import type { AppEnv } from "../../types/hono.js";
 import { Chain } from "@prisma/client";
@@ -177,7 +178,7 @@ users.post("/me/wallet/link", validated("json", linkWalletSchema), async (c) => 
   if (!proof.ok) return c.json(proof.body, proof.status);
 
   try {
-    await attachDeployedWallet({ accountId, appId: callerApp(c), wallet: proof.wallet, replace: body.replace, provider: LINKED_WALLET_PROVIDER });
+    await attachLinkedWallet({ accountId, appId: callerApp(c), wallet: proof.wallet, ownerGuid: computeOwnerGuid(body.ownerPubkey), replace: body.replace });
   } catch (err) {
     if (err instanceof WalletAlreadyAttachedError) {
       return c.json({ error: "wallet_already_attached", message: "This account already has a wallet." }, 409);
@@ -194,7 +195,7 @@ users.post("/me/wallet", async (c) => {
   const accountId = await sessionAccountId(c);
   if (!accountId) return c.json(SIGN_IN_REQUIRED, 401);
 
-  const walletAddress = await accountWallet(accountId);
+  const walletAddress = await usableWallet(accountId);
   if (!walletAddress) return c.json({ walletAddress: null });
   const keySetup = await needsKeySetup(productionWalletKeyDeps, accountId, walletAddress).catch((err) => {
     log.warn({ err, accountId }, "could not read the wallet's owners; login goes on without the key setup");

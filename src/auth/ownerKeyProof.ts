@@ -1,13 +1,12 @@
-import { getOwners, computeOwnerGuid, sameFelt } from "@medialane/sdk/starknet";
+import { computeOwnerGuid, sameFelt } from "@medialane/sdk/starknet";
 import { typedData as starknetTypedData, ec, type TypedData } from "starknet";
 import type { VerifyResult } from "./verify.js";
-import { createProvider, isDeployed } from "../utils/starknet.js";
+import { isDeployed } from "../utils/starknet.js";
 import { signedBy } from "../utils/starkSignature.js";
+import { ownersOnchain } from "./ownersOnchain.js";
 import type { SiwsProofDeps } from "./walletProof.js";
 
 const INVALID: VerifyResult = { ok: false, reason: "invalid" };
-
-const ownersOnchain = async (address: string) => (await getOwners(createProvider(), address)).map((owner) => owner.guid);
 
 /** Checks that `pubkey` signed the message and is an owner of the wallet onchain. The guardian takes no part. */
 export function verifyOwnerKey(pubkey: string, ownerGuidsOf: (address: string) => Promise<string[]> = ownersOnchain): SiwsProofDeps["verify"] {

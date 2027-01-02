@@ -10,7 +10,7 @@ import { verifyHeldSignature } from "./verifyCosigned.js";
 import type { HeldWallet } from "./heldWallet.js";
 import { verifyToken } from "../utils/siwsToken.js";
 import { provisioningKey } from "../utils/provisioningKey.js";
-import { accountWallet } from "../utils/account.js";
+import { usableWallet } from "../utils/account.js";
 import { createLogger } from "../utils/logger.js";
 
 const log = createLogger("auth:wallet-proof");
@@ -32,7 +32,7 @@ export function walletFromSignInToken(raw: string): ProvenWallet | null {
 }
 
 export async function walletFromAccountLink(accountId: string): Promise<ProvenWallet | null> {
-  const address = await accountWallet(accountId);
+  const address = await usableWallet(accountId);
   return address ? provenWallet("STARKNET", address) : null;
 }
 
