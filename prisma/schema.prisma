@@ -754,6 +754,9 @@ model Identity {
 
   value String?
 
+  /// Set on a wallet brought from another app: the guid of the key that brought it.
+  linkedOwnerGuid String?
+
   appId      String
   app        App        @relation(fields: [appId], references: [id])
   createdAt  DateTime  @default(now())

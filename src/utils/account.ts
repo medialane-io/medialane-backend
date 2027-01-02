@@ -33,11 +33,11 @@ export async function usableWallet(accountId: string, chain: Chain = "STARKNET")
   const wallet = await prisma.identity.findFirst({
     where: { ...ACTIVE_IDENTITY, accountId, chain, scheme: IDENTITY_SCHEME.WALLET, address: { not: null } },
     orderBy: WALLET_ORDER,
-    select: { address: true, provider: true, value: true },
+    select: { address: true, linkedOwnerGuid: true },
   });
   if (!wallet?.address) return null;
-  if (wallet.provider !== LINKED_WALLET_PROVIDER) return wallet.address;
-  return wallet.value && (await keyIsOwner(wallet.address, wallet.value)) ? wallet.address : null;
+  const usable = wallet.linkedOwnerGuid === null || (await keyIsOwner(wallet.address, wallet.linkedOwnerGuid));
+  return usable ? wallet.address : null;
 }
 
 export async function accountWallets(accountIds: string[], chain: Chain = "STARKNET"): Promise<Map<string, string>> {
@@ -132,6 +132,7 @@ export async function replaceWallet(params: {
   wallet: ProvenWallet;
   limited?: boolean;
   provider?: string;
+  linkedOwnerGuid?: string;
 }): Promise<void> {
   const { chain, address } = params.wallet;
   await prisma.$transaction(async (tx) => {
@@ -164,18 +165,14 @@ export async function replaceWallet(params: {
           chain,
           address,
           appId: params.appId,
+          linkedOwnerGuid: params.linkedOwnerGuid,
         },
       });
     }
   });
 }
 
-/**
- * The provider of a wallet the account brought from another app. It gives the account no email recovery
- * over the wallet. The identity's `value` is the guid of the key that brought it.
- */
-export const LINKED_WALLET_PROVIDER = "mediawallet-link";
-
+/** Whether the account brought this wallet from another app. That gives it no email recovery over the wallet. */
 export async function walletIsLinked(accountId: string, address: string): Promise<boolean> {
   const link = await prisma.identity.findFirst({
     where: {
@@ -183,7 +180,7 @@ export async function walletIsLinked(accountId: string, address: string): Promis
       chain: "STARKNET",
       scheme: IDENTITY_SCHEME.WALLET,
       address: normalizeAddress("STARKNET", address),
-      provider: LINKED_WALLET_PROVIDER,
+      linkedOwnerGuid: { not: null },
     },
     select: { id: true },
   });
@@ -195,10 +192,10 @@ export async function attachDeployedWallet(params: {
   appId: string;
   wallet: ProvenWallet;
   replace?: boolean;
-  provider?: string;
+  linkedOwnerGuid?: string;
 }): Promise<void> {
   const { chain, address } = params.wallet;
-  const provider = params.provider ?? "mediawallet";
+  const provider = "mediawallet";
   const current = await accountWallet(params.accountId, chain);
   if (!current) {
     await ensureAccountForWallet({
@@ -206,6 +203,7 @@ export async function attachDeployedWallet(params: {
       provider,
       appId: params.appId,
       linkToAccountId: params.accountId,
+      linkedOwnerGuid: params.linkedOwnerGuid,
     });
     return;
   }
@@ -214,7 +212,10 @@ export async function attachDeployedWallet(params: {
   await replaceWallet({ ...params, provider });
 }
 
-/** Attaches a wallet brought from another app, with the key that brought it. A wallet the account has as its own stays its own. */
+/**
+ * Attaches a wallet brought from another app, with the key that brought it. A wallet the account has
+ * as its own stays its own; one it brought before takes the new key.
+ */
 export async function attachLinkedWallet(params: {
   accountId: string;
   appId: string;
@@ -222,17 +223,17 @@ export async function attachLinkedWallet(params: {
   ownerGuid: string;
   replace?: boolean;
 }): Promise<void> {
-  const { ownerGuid, ...attach } = params;
-  await attachDeployedWallet({ ...attach, provider: LINKED_WALLET_PROVIDER });
+  const { ownerGuid: linkedOwnerGuid, ...attach } = params;
+  await attachDeployedWallet({ ...attach, linkedOwnerGuid });
   await prisma.identity.updateMany({
     where: {
       accountId: params.accountId,
       scheme: IDENTITY_SCHEME.WALLET,
-      provider: LINKED_WALLET_PROVIDER,
       chain: params.wallet.chain,
       address: params.wallet.address,
+      linkedOwnerGuid: { not: null },
     },
-    data: { value: ownerGuid },
+    data: { linkedOwnerGuid },
   });
 }
 
@@ -263,6 +264,7 @@ export async function ensureAccountForWallet(params: {
   provider?: string;
   appId: string;
   linkToAccountId?: string;
+  linkedOwnerGuid?: string;
 }): Promise<{ accountId: string; created: boolean }> {
   const { chain, address } = params.wallet;
   const provider = (params.provider ?? "unknown").toLowerCase();
@@ -295,6 +297,7 @@ export async function ensureAccountForWallet(params: {
         chain,
         address,
         appId: params.appId,
+        linkedOwnerGuid: params.linkedOwnerGuid,
       },
     });
     return { accountId: params.linkToAccountId, created: false };

@@ -9,6 +9,7 @@ const databaseUrl = process.env.SQL_TEST_DATABASE_URL;
 
 const key = generateStarkKeyPair();
 const other = generateStarkKeyPair();
+const keyGuid = computeOwnerGuid(key.publicKeyHex);
 let ownersOnchain: string[] = [];
 
 /** Identity rows are never deleted, so every test has wallets of its own. */
@@ -82,7 +83,7 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
   }
 
   const held = (accountId: string) =>
-    prisma.identity.findMany({ where: { accountId, scheme: "wallet" }, select: { address: true, status: true, provider: true }, orderBy: { createdAt: "asc" } });
+    prisma.identity.findMany({ where: { accountId, scheme: "wallet" }, select: { address: true, status: true, linkedOwnerGuid: true }, orderBy: { createdAt: "asc" } });
 
   test("gives the account the wallet, and records that it came from another app", async () => {
     await account(WALLET, "MEDIALANE_IO");
@@ -90,7 +91,7 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
     const { res } = await link(issue(id));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ walletAddress: WALLET });
-    expect(await held(id)).toEqual([{ address: WALLET, status: "ACTIVE", provider: "mediawallet-link" }]);
+    expect(await held(id)).toEqual([{ address: WALLET, status: "ACTIVE", linkedOwnerGuid: keyGuid }]);
     const { productionRecoveryDeps } = await import("../../recovery/walletRecovery.js");
     expect(await productionRecoveryDeps.walletIsLinked(id, WALLET)).toBe(true);
   });
@@ -98,7 +99,7 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
   test("leaves the account that already had it as it was, recovery included", async () => {
     const first = await account(WALLET, "MEDIALANE_IO");
     await link(issue(await account()));
-    expect(await held(first)).toEqual([{ address: WALLET, status: "ACTIVE", provider: "mediawallet" }]);
+    expect(await held(first)).toEqual([{ address: WALLET, status: "ACTIVE", linkedOwnerGuid: null }]);
     const { productionRecoveryDeps } = await import("../../recovery/walletRecovery.js");
     expect(await productionRecoveryDeps.walletIsLinked(first, WALLET)).toBe(false);
   });
@@ -122,19 +123,19 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
     const refused = await link(issue(id));
     expect(refused.res.status).toBe(409);
     expect((await refused.res.json()) as object).toMatchObject({ error: "wallet_already_attached" });
-    expect(await held(id)).toEqual([{ address: OLD, status: "ACTIVE", provider: "mediawallet" }]);
+    expect(await held(id)).toEqual([{ address: OLD, status: "ACTIVE", linkedOwnerGuid: null }]);
 
     expect((await link(issue(id), { replace: true })).res.status).toBe(200);
     expect(await held(id)).toEqual([
-      { address: OLD, status: "INACTIVE", provider: "mediawallet" },
-      { address: WALLET, status: "ACTIVE", provider: "mediawallet-link" },
+      { address: OLD, status: "INACTIVE", linkedOwnerGuid: null },
+      { address: WALLET, status: "ACTIVE", linkedOwnerGuid: keyGuid },
     ]);
   });
 
   test("linking the wallet the account already has changes nothing", async () => {
     const id = await account(WALLET);
     expect((await link(issue(id))).res.status).toBe(200);
-    expect(await held(id)).toEqual([{ address: WALLET, status: "ACTIVE", provider: "mediawallet" }]);
+    expect(await held(id)).toEqual([{ address: WALLET, status: "ACTIVE", linkedOwnerGuid: null }]);
   });
 
   test("refuses a wallet another account of this app has", async () => {
@@ -197,6 +198,14 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
     expect(await actsAs(session)).toBe(WALLET);
   });
 
+  test("linking again with a new key puts the account on that key", async () => {
+    const id = await account();
+    await link(issue(id));
+    ownersOnchain = [computeOwnerGuid(other.publicKeyHex)];
+    expect((await link(issue(id), {}, other)).res.status).toBe(200);
+    expect(await held(id)).toEqual([{ address: WALLET, status: "ACTIVE", linkedOwnerGuid: computeOwnerGuid(other.publicKeyHex) }]);
+  });
+
   test("after its key is removed, the account can take another wallet without replacing anything", async () => {
     const id = await account();
     await link(issue(id));
@@ -207,8 +216,8 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
     ownersOnchain = [computeOwnerGuid(other.publicKeyHex)];
     expect((await link(issue(id), {}, other)).res.status).toBe(200);
     expect(await held(id)).toEqual([
-      { address: first, status: "INACTIVE", provider: "mediawallet-link" },
-      { address: WALLET, status: "ACTIVE", provider: "mediawallet-link" },
+      { address: first, status: "INACTIVE", linkedOwnerGuid: keyGuid },
+      { address: WALLET, status: "ACTIVE", linkedOwnerGuid: computeOwnerGuid(other.publicKeyHex) },
     ]);
   });
 

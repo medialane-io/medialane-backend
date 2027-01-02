@@ -16,7 +16,7 @@ function setup(
       return (arg as (tx: unknown) => Promise<unknown>)({
         $queryRaw: async () => [],
         identity: {
-          findFirst: async () => ({ id: "w-old", address: currentAddress }),
+          findFirst: async () => ({ id: "w-old", address: currentAddress, linkedOwnerGuid: null }),
           findUnique: async () => knownWallet,
           count: async () => 0,
           update: async (a: { data: { status: string } }) => { calls.push(a.data.status === "INACTIVE" ? "retire" : "activate"); return update(a); },
@@ -30,7 +30,7 @@ function setup(
     default: {
       identity: {
         findFirst: mock(async ({ where }: { where: { accountId?: string } }) =>
-          accountHasWallet && where.accountId === "acct-1" ? { id: "w-old", address: currentAddress } : null),
+          accountHasWallet && where.accountId === "acct-1" ? { id: "w-old", address: currentAddress, linkedOwnerGuid: null } : null),
         findUnique: mock(async () => null),
         create,
       },

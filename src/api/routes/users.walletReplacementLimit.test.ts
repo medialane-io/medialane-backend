@@ -6,7 +6,7 @@ mock.module("../../db/client.js", () => ({
   default: {
     account: { findUnique: async () => ({ status: "ACTIVE" }) },
     identity: {
-      findFirst: async () => ({ address: "0x0abc" }),
+      findFirst: async () => ({ address: "0x0abc", linkedOwnerGuid: null }),
       findUnique: async () => ({ accountId: "acc_1" }),
     },
   },
