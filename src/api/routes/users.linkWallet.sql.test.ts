@@ -147,29 +147,43 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
 
   const me = async (session: string) =>
     ((await (await app.request("/users/me", { headers: { "x-account-session": session } })).json()) as { walletAddress: string | null }).walletAddress;
+  const actsAs = async (session: string) => {
+    const { readSession } = await import("../../utils/accountSession.js");
+    const { walletFromAccountLink } = await import("../../auth/walletProof.js");
+    const read = await readSession(session);
+    return read.verdict === "ok" ? ((await walletFromAccountLink(read.accountId))?.address ?? null) : null;
+  };
   /** The check remembers a good answer for a minute. */
   const aMinuteLater = () => setSystemTime(new Date(Date.now() + 61_000));
 
   test("once the key is removed from the wallet, the account can no longer act as it", async () => {
     const session = issue(await account());
     await link(session);
-    expect(await me(session)).toBe(WALLET);
+    expect(await actsAs(session)).toBe(WALLET);
     ownersOnchain = [computeOwnerGuid("0x123")];
     aMinuteLater();
-    expect(await me(session)).toBeNull();
-    const current = await app.request("/users/me/wallet", { method: "POST", headers: { "x-account-session": session } });
-    expect(await current.json()).toEqual({ walletAddress: null });
+    expect(await actsAs(session)).toBeNull();
     const email = await app.request("/users/me/email", {
       method: "POST", headers: { "x-account-session": session, "content-type": "application/json" }, body: JSON.stringify({ email: "a@example.com" }),
     });
     expect(email.status).toBe(409);
   });
 
+  test("the app is still told which wallet it was, so it can ask for it again", async () => {
+    const session = issue(await account());
+    await link(session);
+    ownersOnchain = [];
+    aMinuteLater();
+    expect(await me(session)).toBe(WALLET);
+    const current = await app.request("/users/me/wallet", { method: "POST", headers: { "x-account-session": session } });
+    expect(await current.json()).toMatchObject({ walletAddress: WALLET });
+  });
+
   test("removing the key changes nothing for the account the wallet came from", async () => {
     const first = issue(await account(WALLET, "MEDIALANE_IO"));
     await link(issue(await account()));
     ownersOnchain = [];
-    expect(await me(first)).toBe(WALLET);
+    expect(await actsAs(first)).toBe(WALLET);
   });
 
   test("after its key is removed, the account can link the wallet again with another key", async () => {
@@ -177,10 +191,10 @@ describe.skipIf(!databaseUrl)("POST /users/me/wallet/link", () => {
     await link(session);
     ownersOnchain = [];
     aMinuteLater();
-    expect(await me(session)).toBeNull();
+    expect(await actsAs(session)).toBeNull();
     ownersOnchain = [computeOwnerGuid(key.publicKeyHex)];
     expect((await link(session)).res.status).toBe(200);
-    expect(await me(session)).toBe(WALLET);
+    expect(await actsAs(session)).toBe(WALLET);
   });
 
   test("after its key is removed, the account can take another wallet without replacing anything", async () => {

@@ -5,7 +5,7 @@ import { validated } from "../http/validate.js";
 import prisma from "../../db/client.js";
 import { identityAuth, identityAuthWalletOptional } from "../middleware/identityAuth.js";
 import { SIGN_IN_REQUIRED } from "../middleware/sessionRefusal.js";
-import { attachLinkedWallet, ensureAccountForWallet, liveEmailWhere, replaceEmail, replaceWallet, usableWallet, WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
+import { accountWallet, attachLinkedWallet, ensureAccountForWallet, liveEmailWhere, replaceEmail, replaceWallet, WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import type { AppEnv } from "../../types/hono.js";
 import { Chain } from "@prisma/client";
@@ -195,7 +195,7 @@ users.post("/me/wallet", async (c) => {
   const accountId = await sessionAccountId(c);
   if (!accountId) return c.json(SIGN_IN_REQUIRED, 401);
 
-  const walletAddress = await usableWallet(accountId);
+  const walletAddress = await accountWallet(accountId);
   if (!walletAddress) return c.json({ walletAddress: null });
   const keySetup = await needsKeySetup(productionWalletKeyDeps, accountId, walletAddress).catch((err) => {
     log.warn({ err, accountId }, "could not read the wallet's owners; login goes on without the key setup");
@@ -277,9 +277,10 @@ users.post("/me/support", validated("json", supportBodySchema), async (c) => {
 });
 
 users.get("/me", identityAuthWalletOptional, async (c) => {
-  const walletAddress = c.get("walletAddress") ?? null;
+  const sessionAccount = c.get("sessionAccountId");
+  const walletAddress = c.get("walletAddress") ?? (sessionAccount ? await accountWallet(sessionAccount) : null);
   const accountId =
-    c.get("sessionAccountId") ??
+    sessionAccount ??
     (walletAddress
       ? (
           await prisma.identity.findUnique({
