@@ -147,13 +147,12 @@ export function payingAccount(accountIds: string[]): string | null {
 
 const productionDeps: DepositDeps = {
   resolveApiCredits: async (payer) => {
-    const accountId = payingAccount(await accountIdsHoldingWallet("STARKNET", payer));
-    if (!accountId) return null;
-    const apiCredits = await prisma.apiCredits.findUnique({
-      where: { accountId },
+    const withCredits = await prisma.apiCredits.findMany({
+      where: { accountId: { in: await accountIdsHoldingWallet("STARKNET", payer) } },
       select: { id: true, accountId: true },
     });
-    return apiCredits ?? null;
+    const accountId = payingAccount(withCredits.map((credits) => credits.accountId));
+    return withCredits.find((credits) => credits.accountId === accountId) ?? null;
   },
   recordUnattributed: async (input) => {
     await prisma.payment

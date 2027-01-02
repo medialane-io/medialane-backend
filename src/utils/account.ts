@@ -154,18 +154,37 @@ export async function replaceWallet(params: {
   });
 }
 
+/** The provider of a wallet the account brought from another app. It gives the account no email recovery over the wallet. */
+export const LINKED_WALLET_PROVIDER = "mediawallet-link";
+
+export async function walletIsLinked(accountId: string, address: string): Promise<boolean> {
+  const link = await prisma.identity.findFirst({
+    where: {
+      accountId,
+      chain: "STARKNET",
+      scheme: IDENTITY_SCHEME.WALLET,
+      address: normalizeAddress("STARKNET", address),
+      provider: LINKED_WALLET_PROVIDER,
+    },
+    select: { id: true },
+  });
+  return link !== null;
+}
+
 export async function attachDeployedWallet(params: {
   accountId: string;
   appId: string;
   wallet: ProvenWallet;
   replace?: boolean;
+  provider?: string;
 }): Promise<void> {
   const { chain, address } = params.wallet;
+  const provider = params.provider ?? "mediawallet";
   const current = await accountWallet(params.accountId, chain);
   if (!current) {
     await ensureAccountForWallet({
       wallet: params.wallet,
-      provider: "mediawallet",
+      provider,
       appId: params.appId,
       linkToAccountId: params.accountId,
     });
@@ -173,7 +192,7 @@ export async function attachDeployedWallet(params: {
   }
   if (normalizeAddress(chain, current) === address) return;
   if (!params.replace) throw new WalletAlreadyAttachedError();
-  await replaceWallet({ ...params, provider: "mediawallet" });
+  await replaceWallet({ ...params, provider });
 }
 
 export async function replaceEmail(params: { accountId: string; appId: string; email: string }): Promise<void> {

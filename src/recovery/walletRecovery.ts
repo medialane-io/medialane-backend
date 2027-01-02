@@ -1,7 +1,7 @@
 import type { Call } from "starknet";
 import { typedData as starknetTypedData } from "starknet";
 import { buildCompleteEscapeOwnerCall, buildTriggerEscapeOwnerCall, computeOwnerGuid, getEscapeSecurityPeriod, getGuardians, getOwners, signWithPrivateKey, sameFelt } from "@medialane/sdk/starknet";
-import { accountWallet } from "../utils/account.js";
+import { accountWallet, walletIsLinked } from "../utils/account.js";
 import { guardianKey, guardianPubkey } from "../utils/guardianKey.js";
 import { createProvider } from "../utils/starknet.js";
 import { executeOwnSponsoredInvoke } from "../gas/paymaster.js";
@@ -19,6 +19,8 @@ export interface EscapeState {
 
 export interface RecoveryDeps {
   walletOf(accountId: string): Promise<string | null>;
+  /** Whether the account brought this wallet from another app. Only the account it came from recovers it. */
+  walletIsLinked(accountId: string, walletAddress: string): Promise<boolean>;
   guardianIsOurs(walletAddress: string): Promise<boolean>;
   guardianPubkeyOf(walletAddress: string): string | null;
   ownerGuidsOf(walletAddress: string): Promise<string[]>;
@@ -66,6 +68,7 @@ function onView(escape: EscapeState, securityPeriod: number): RecoveryView {
 export async function recoveryStatus(deps: RecoveryDeps, accountId: string): Promise<RecoveryOutcome> {
   const walletAddress = await deps.walletOf(accountId);
   if (!walletAddress) return NO_WALLET;
+  if (await deps.walletIsLinked(accountId, walletAddress)) return { status: 200, body: offView(null) };
   if (!(await deps.guardianIsOurs(walletAddress))) return { status: 200, body: offView(deps.guardianPubkeyOf(walletAddress)) };
   const [escape, period] = await Promise.all([deps.escapeOf(walletAddress), deps.securityPeriodOf(walletAddress)]);
   return { status: 200, body: onView(escape, period) };
@@ -86,6 +89,7 @@ async function submit(deps: RecoveryDeps, walletAddress: string, call: Call): Pr
 export async function startRecovery(deps: RecoveryDeps, accountId: string, newOwnerPubkey: string): Promise<RecoveryOutcome> {
   const walletAddress = await deps.walletOf(accountId);
   if (!walletAddress) return NO_WALLET;
+  if (await deps.walletIsLinked(accountId, walletAddress)) return NOT_ON;
   if (!(await deps.guardianIsOurs(walletAddress))) return NOT_ON;
   const period = await deps.securityPeriodOf(walletAddress);
 
@@ -113,6 +117,7 @@ export async function startRecovery(deps: RecoveryDeps, accountId: string, newOw
 export async function completeRecovery(deps: RecoveryDeps, accountId: string, newOwnerPubkey: string): Promise<RecoveryOutcome> {
   const walletAddress = await deps.walletOf(accountId);
   if (!walletAddress) return NO_WALLET;
+  if (await deps.walletIsLinked(accountId, walletAddress)) return NOT_ON;
   if (!(await deps.guardianIsOurs(walletAddress))) return NOT_ON;
 
   const current = await deps.escapeOf(walletAddress);
@@ -147,6 +152,7 @@ export function parseEscape(res: string[]): EscapeState {
 
 export const productionRecoveryDeps: RecoveryDeps = {
   walletOf: (accountId) => accountWallet(accountId),
+  walletIsLinked,
   guardianPubkeyOf: guardianPubkey,
   guardianIsOurs: async (walletAddress) => {
     try {
