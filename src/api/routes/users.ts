@@ -1,10 +1,11 @@
 import { Hono, type Context } from "hono";
+import { computeOwnerGuid } from "@medialane/sdk/starknet";
 import { z } from "zod";
 import { validated } from "../http/validate.js";
 import prisma from "../../db/client.js";
 import { identityAuth, identityAuthWalletOptional } from "../middleware/identityAuth.js";
 import { SIGN_IN_REQUIRED } from "../middleware/sessionRefusal.js";
-import { accountWallet, ensureAccountForWallet, liveEmailWhere, replaceEmail, replaceWallet, WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
+import { accountWallet, attachLinkedWallet, ensureAccountForWallet, liveEmailWhere, replaceEmail, replaceWallet, WalletAlreadyAttachedError, WalletReplacementLimitError } from "../../utils/account.js";
 import { normalizeAddress } from "../../utils/starknet.js";
 import type { AppEnv } from "../../types/hono.js";
 import { Chain } from "@prisma/client";
@@ -14,6 +15,7 @@ import { currentSession } from "../../utils/accountSession.js";
 import { issueAccountSessionToken } from "../../utils/accountSessionToken.js";
 import { consumeSiwsProof, recoveryProofDeps, walletFromSignInToken } from "../../auth/walletProof.js";
 import { walletInHistory } from "../../auth/heldWallet.js";
+import { ownerKeyProofDeps } from "../../auth/ownerKeyProof.js";
 import { getCurrentEmailIdentity, canClaimEmail, shouldAddEmailIdentity } from "../../utils/emailVerification.js";
 import { issueVerificationCode } from "./auth-email.js";
 import { createLogger } from "../../utils/logger.js";
@@ -158,6 +160,37 @@ users.post("/me/wallet/recover-with-key", validated("json", recoverWithKeyBodySc
   return c.json({ walletAddress });
 });
 
+const linkWalletSchema = recoverWithKeyBodySchema.extend({
+  ownerPubkey: z.string().regex(/^0x[0-9a-fA-F]{1,64}$/),
+  replace: z.boolean().optional(),
+});
+
+users.post("/me/wallet/link", validated("json", linkWalletSchema), async (c) => {
+  const accountId = await sessionAccountId(c);
+  if (!accountId) return c.json(SIGN_IN_REQUIRED, 401);
+
+  const body = c.req.valid("json");
+  const walletAddress = normalizeAddress("STARKNET", body.walletAddress);
+  const proof = await consumeSiwsProof(
+    { chain: "STARKNET", wallet: walletAddress, nonce: body.nonce, signature: body.signature },
+    ownerKeyProofDeps(body.ownerPubkey),
+  );
+  if (!proof.ok) return c.json(proof.body, proof.status);
+
+  try {
+    await attachLinkedWallet({ accountId, appId: callerApp(c), wallet: proof.wallet, ownerGuid: computeOwnerGuid(body.ownerPubkey), replace: body.replace });
+  } catch (err) {
+    if (err instanceof WalletAlreadyAttachedError) {
+      return c.json({ error: "wallet_already_attached", message: "This account already has a wallet." }, 409);
+    }
+    if (err instanceof WalletReplacementLimitError) {
+      return c.json({ error: "Please try again tomorrow", code: "wallet_replacement_limit" }, 429);
+    }
+    throw err;
+  }
+  return c.json({ walletAddress });
+});
+
 users.post("/me/wallet", async (c) => {
   const accountId = await sessionAccountId(c);
   if (!accountId) return c.json(SIGN_IN_REQUIRED, 401);
@@ -244,9 +277,10 @@ users.post("/me/support", validated("json", supportBodySchema), async (c) => {
 });
 
 users.get("/me", identityAuthWalletOptional, async (c) => {
-  const walletAddress = c.get("walletAddress") ?? null;
+  const sessionAccount = c.get("sessionAccountId");
+  const walletAddress = c.get("walletAddress") ?? (sessionAccount ? await accountWallet(sessionAccount) : null);
   const accountId =
-    c.get("sessionAccountId") ??
+    sessionAccount ??
     (walletAddress
       ? (
           await prisma.identity.findUnique({

@@ -2,6 +2,7 @@ import prisma from "../db/client.js";
 import { normalizeAddress } from "./starknet.js";
 import { ACTIVE_IDENTITY, IDENTITY_SCHEME, emailValues, normalizeIdentityValue } from "./identity.js";
 import type { Chain } from "@prisma/client";
+import { keyIsOwner } from "../auth/linkedKey.js";
 import type { ProvenWallet } from "../auth/walletProof.js";
 
 export async function ensureApiCredits(accountId: string) {
@@ -22,6 +23,21 @@ export async function accountWallet(accountId: string, chain: Chain = "STARKNET"
     select: { address: true },
   });
   return wallet?.address ?? null;
+}
+
+/**
+ * The wallet the account can act as. One brought from another app counts only while the key that
+ * brought it is still an owner, so removing that key there ends what this account can do with it.
+ */
+export async function usableWallet(accountId: string, chain: Chain = "STARKNET"): Promise<string | null> {
+  const wallet = await prisma.identity.findFirst({
+    where: { ...ACTIVE_IDENTITY, accountId, chain, scheme: IDENTITY_SCHEME.WALLET, address: { not: null } },
+    orderBy: WALLET_ORDER,
+    select: { address: true, linkedOwnerGuid: true },
+  });
+  if (!wallet?.address) return null;
+  const usable = wallet.linkedOwnerGuid === null || (await keyIsOwner(wallet.address, wallet.linkedOwnerGuid));
+  return usable ? wallet.address : null;
 }
 
 export async function accountWallets(accountIds: string[], chain: Chain = "STARKNET"): Promise<Map<string, string>> {
@@ -116,6 +132,7 @@ export async function replaceWallet(params: {
   wallet: ProvenWallet;
   limited?: boolean;
   provider?: string;
+  linkedOwnerGuid?: string;
 }): Promise<void> {
   const { chain, address } = params.wallet;
   await prisma.$transaction(async (tx) => {
@@ -148,10 +165,26 @@ export async function replaceWallet(params: {
           chain,
           address,
           appId: params.appId,
+          linkedOwnerGuid: params.linkedOwnerGuid,
         },
       });
     }
   });
+}
+
+/** Whether the account brought this wallet from another app. That gives it no email recovery over the wallet. */
+export async function walletIsLinked(accountId: string, address: string): Promise<boolean> {
+  const link = await prisma.identity.findFirst({
+    where: {
+      accountId,
+      chain: "STARKNET",
+      scheme: IDENTITY_SCHEME.WALLET,
+      address: normalizeAddress("STARKNET", address),
+      linkedOwnerGuid: { not: null },
+    },
+    select: { id: true },
+  });
+  return link !== null;
 }
 
 export async function attachDeployedWallet(params: {
@@ -159,21 +192,49 @@ export async function attachDeployedWallet(params: {
   appId: string;
   wallet: ProvenWallet;
   replace?: boolean;
+  linkedOwnerGuid?: string;
 }): Promise<void> {
   const { chain, address } = params.wallet;
+  const provider = "mediawallet";
   const current = await accountWallet(params.accountId, chain);
   if (!current) {
     await ensureAccountForWallet({
       wallet: params.wallet,
-      provider: "mediawallet",
+      provider,
       appId: params.appId,
       linkToAccountId: params.accountId,
+      linkedOwnerGuid: params.linkedOwnerGuid,
     });
     return;
   }
   if (normalizeAddress(chain, current) === address) return;
-  if (!params.replace) throw new WalletAlreadyAttachedError();
-  await replaceWallet({ ...params, provider: "mediawallet" });
+  if (!params.replace && (await usableWallet(params.accountId, chain))) throw new WalletAlreadyAttachedError();
+  await replaceWallet({ ...params, provider });
+}
+
+/**
+ * Attaches a wallet brought from another app, with the key that brought it. A wallet the account has
+ * as its own stays its own; one it brought before takes the new key.
+ */
+export async function attachLinkedWallet(params: {
+  accountId: string;
+  appId: string;
+  wallet: ProvenWallet;
+  ownerGuid: string;
+  replace?: boolean;
+}): Promise<void> {
+  const { ownerGuid: linkedOwnerGuid, ...attach } = params;
+  await attachDeployedWallet({ ...attach, linkedOwnerGuid });
+  await prisma.identity.updateMany({
+    where: {
+      accountId: params.accountId,
+      scheme: IDENTITY_SCHEME.WALLET,
+      chain: params.wallet.chain,
+      address: params.wallet.address,
+      linkedOwnerGuid: { not: null },
+    },
+    data: { linkedOwnerGuid },
+  });
 }
 
 export async function replaceEmail(params: { accountId: string; appId: string; email: string }): Promise<void> {
@@ -203,6 +264,7 @@ export async function ensureAccountForWallet(params: {
   provider?: string;
   appId: string;
   linkToAccountId?: string;
+  linkedOwnerGuid?: string;
 }): Promise<{ accountId: string; created: boolean }> {
   const { chain, address } = params.wallet;
   const provider = (params.provider ?? "unknown").toLowerCase();
@@ -235,6 +297,7 @@ export async function ensureAccountForWallet(params: {
         chain,
         address,
         appId: params.appId,
+        linkedOwnerGuid: params.linkedOwnerGuid,
       },
     });
     return { accountId: params.linkToAccountId, created: false };

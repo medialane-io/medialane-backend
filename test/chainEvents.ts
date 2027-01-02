@@ -22,6 +22,8 @@ export function emitEvent(
 
 function felts(type: string, value: unknown): string[] {
   if (type.startsWith("core::option::Option")) return value == null ? ["0x1"] : ["0x0", num.toHex(value as string)];
+  const item = /^core::array::(?:Span|Array)::<(.+)>$/.exec(type)?.[1];
+  if (item) return [num.toHex((value as unknown[]).length), ...(value as unknown[]).flatMap((v) => felts(item, v))];
   if (type.endsWith("::u256")) {
     const v = BigInt(value as string);
     return [num.toHex(v & (2n ** 128n - 1n)), num.toHex(v >> 128n)];

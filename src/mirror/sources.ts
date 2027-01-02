@@ -19,6 +19,10 @@ import {
   STARKNET_IP_TICKETS_FACTORY_CONTRACT,
   STARKNET_IP_CLUB_FACTORY_CONTRACT,
   STARKNET_IP_SPONSORSHIP_CONTRACT,
+  STARKNET_PASSPORT_FACTORY_CONTRACT,
+  PASSPORT_FACTORY_START_BLOCK,
+  PASSPORT_CREATED_SELECTOR,
+  PASSPORT_STAMP_ADDED_SELECTOR,
   ORDER_CREATED_SELECTOR,
   ORDER_FULFILLED_SELECTOR,
   ORDER_CANCELLED_SELECTOR,
@@ -53,6 +57,7 @@ import { handleCommentAdded } from "./handlers/commentAdded.js";
 import { handlePopCollectionCreated } from "./handlers/popFactory.js";
 import { handleDropCreated } from "./handlers/dropFactory.js";
 import { applyDropEvents, catchUpDropEvents } from "./handlers/dropCollection.js";
+import { applyStampsAdded, catchUpStamps, handlePassportCreated } from "./handlers/passport.js";
 import { handleCreatorCoinCreated } from "./handlers/creatorCoinFactory.js";
 import { handleIP1155CollectionDeployed, handleIPClubDeployed, handleIPTicketsCollectionDeployed } from "./handlers/erc1155Factories.js";
 import { applySponsorship } from "./handlers/sponsorship.js";
@@ -153,6 +158,10 @@ const applyDropFactory = factorySource(handleDropCreated, {
   collection: true,
   afterCreate: (collection, event) => catchUpDropEvents(collection, event.block_number),
 });
+const applyPassportFactory = factorySource(handlePassportCreated, {
+  collection: true,
+  afterCreate: (passport, event) => catchUpStamps(passport, event.block_number),
+});
 const applyIp1155Factory = factorySource(handleIP1155CollectionDeployed);
 const applyIpTicketsFactory = factorySource(handleIPTicketsCollectionDeployed);
 const applyIpClubFactory = factorySource(handleIPClubDeployed);
@@ -191,6 +200,7 @@ export const EVENT_SOURCES: EventSource[] = [
 
   { id: "factory:pop", scope: { kind: "contract", address: STARKNET_POP_FACTORY_CONTRACT }, selectors: [hex(COLLECTION_CREATED_SELECTOR)], cadenceMs: env.LAUNCHPAD_POLL_INTERVAL_MS, startBlock: POP_FACTORY_START_BLOCK, apply: applyPopFactory },
   { id: "factory:drop", scope: { kind: "contract", address: STARKNET_DROP_FACTORY_CONTRACT }, selectors: [hex(DROP_CREATED_SELECTOR)], cadenceMs: env.LAUNCHPAD_POLL_INTERVAL_MS, startBlock: DROP_FACTORY_START_BLOCK, apply: applyDropFactory },
+  { id: "factory:passport", scope: { kind: "contract", address: STARKNET_PASSPORT_FACTORY_CONTRACT }, selectors: [hex(PASSPORT_CREATED_SELECTOR)], cadenceMs: env.LAUNCHPAD_POLL_INTERVAL_MS, startBlock: PASSPORT_FACTORY_START_BLOCK, apply: applyPassportFactory },
   { id: "factory:mip-erc1155", scope: { kind: "contract", address: STARKNET_COLLECTION_1155_CONTRACT }, selectors: [hex(COLLECTION_DEPLOYED_SELECTOR)], cadenceMs: env.LAUNCHPAD_POLL_INTERVAL_MS, apply: applyIp1155Factory },
   { id: "factory:ip-tickets", scope: { kind: "contract", address: STARKNET_IP_TICKETS_FACTORY_CONTRACT }, selectors: [hex(COLLECTION_DEPLOYED_SELECTOR)], cadenceMs: env.LAUNCHPAD_POLL_INTERVAL_MS, apply: applyIpTicketsFactory },
   { id: "factory:ip-club", scope: { kind: "contract", address: STARKNET_IP_CLUB_FACTORY_CONTRACT }, selectors: [hex(CLUB_DEPLOYED_SELECTOR)], cadenceMs: env.LAUNCHPAD_POLL_INTERVAL_MS, apply: applyIpClubFactory },
@@ -207,6 +217,7 @@ export const EVENT_SOURCES: EventSource[] = [
   },
   { id: "factory:creator-coin", scope: { kind: "contract", address: STARKNET_CREATOR_COIN_FACTORY_CONTRACT }, selectors: [hex(CREATOR_COIN_CREATED_SELECTOR)], cadenceMs: env.CREATOR_COIN_POLL_INTERVAL_MS, apply: applyCreatorCoinFactory },
   { id: "drop:events", scope: { kind: "collections", service: "drop-collection" }, selectors: DROP_COLLECTION_SELECTORS.map(hex), cadenceMs: env.TRANSFER_POLL_INTERVAL_MS, startBlock: DROP_FACTORY_START_BLOCK, apply: (events) => applyDropEvents(events) },
+  { id: "passport:stamps", scope: { kind: "collections", service: "nft-passport" }, selectors: [hex(PASSPORT_STAMP_ADDED_SELECTOR)], cadenceMs: env.TRANSFER_POLL_INTERVAL_MS, startBlock: PASSPORT_FACTORY_START_BLOCK, apply: applyStampsAdded },
 ];
 
 export function collectionScopeWhere(

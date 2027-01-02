@@ -198,7 +198,8 @@ function resolveStandardByService(
   if (
     service === "mip-erc721" ||
     service === "pop-protocol" ||
-    service === "drop-collection"
+    service === "drop-collection" ||
+    service === "nft-passport"
   ) return "ERC721";
   return detected;
 }

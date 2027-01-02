@@ -23,7 +23,7 @@ mock.module("../db/client.js", () => ({
   default: {
     identity: {
       findFirst: async ({ where }: { where: { accountId: string } }) =>
-        linkedWallets.has(where.accountId) ? { address: linkedWallets.get(where.accountId)! } : null,
+        linkedWallets.has(where.accountId) ? { address: linkedWallets.get(where.accountId)!, linkedOwnerGuid: null } : null,
     },
     siwsNonce: {
       findUnique: async ({ where }: { where: { nonce: string } }) => nonces.get(where.nonce) ?? null,

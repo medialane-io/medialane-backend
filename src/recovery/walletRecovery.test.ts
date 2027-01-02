@@ -15,6 +15,7 @@ function fake(over: Partial<RecoveryDeps> & { escape?: EscapeState; owners?: str
   const state = { escape: over.escape ?? NONE, owners: over.owners ?? [computeOwnerGuid(OLD)], executed: [] as Call[][], synced: [] as string[] };
   const deps: RecoveryDeps = {
     walletOf: async () => WALLET,
+    walletIsLinked: async () => false,
     guardianIsOurs: async () => over.enabled ?? true,
     guardianPubkeyOf: () => "0x0aaa",
     ownerGuidsOf: async () => state.owners,
@@ -60,6 +61,24 @@ describe("the state of a wallet's recovery", () => {
   test("an account with no wallet is not found", async () => {
     const { deps } = fake({ walletOf: async () => null });
     expect((await recoveryStatus(deps, "acc")).status).toBe(404);
+  });
+});
+
+describe("a wallet linked from another app", () => {
+  const linked = () => fake({ walletIsLinked: async () => true, escape: ready() });
+
+  test("shows recovery as off, with no key to turn it on", async () => {
+    expect(await recoveryStatus(linked().deps, "acc")).toEqual({
+      status: 200,
+      body: { enabled: false, state: "none", readyAt: null, securityPeriod: null, newOwnerGuid: null, guardianPubkey: null, linked: true },
+    });
+  });
+
+  test("cannot be recovered by the account it was linked to", async () => {
+    const { deps, state } = linked();
+    expect((await startRecovery(deps, "acc", NEW)).status).toBe(409);
+    expect((await completeRecovery(deps, "acc", NEW)).status).toBe(409);
+    expect(state.executed).toEqual([]);
   });
 });
 
