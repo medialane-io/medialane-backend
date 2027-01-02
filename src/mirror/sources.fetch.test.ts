@@ -48,3 +48,15 @@ test("due sources are read at the same time and keep their order", async () => {
   expect(fetches.map((f) => f.source.id)).toEqual(["a", "b", "c"]);
   expect(peak).toBeGreaterThan(1);
 });
+
+test("a contract that is not deployed yet is never read, and the sources beside it are", async () => {
+  let reads = 0;
+  fakeRpc(async () => { reads++; return { events: [] }; });
+  const { fetchDueSources } = await import("./sources.js");
+  const source = (id: string, address: string | undefined) => ({ id, scope: { kind: "contract" as const, address }, selectors: ["0x1"] });
+
+  const fetches = await fetchDueSources({ chain: "STARKNET", fromBlock: 1, toBlock: 2, now: 0, sources: [source("missing", undefined), source("there", "0x1")] });
+
+  expect(fetches.map((f) => f.source.id)).toEqual(["there"]);
+  expect(reads).toBe(1);
+});

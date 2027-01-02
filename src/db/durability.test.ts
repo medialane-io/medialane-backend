@@ -14,7 +14,7 @@ const PROJECTIONS = [
   "IndexerCursor", "SourceCursor", "Order", "OrderFill", "Token", "Collection", "Coin",
   "WalletActivity", "WalletActivityCursor", "BlockTimestamp", "Transfer", "TokenBalance",
   "SponsorshipOffer", "SponsorshipBid", "SponsorshipProposal", "SponsorshipLicense",
-  "UserScore", "Drop", "DropMint",
+  "UserScore", "Drop", "DropMint", "Passport",
 ];
 
 const SECRETS = ["SiwsNonce", "EmailVerificationCode"];

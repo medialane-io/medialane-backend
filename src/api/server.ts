@@ -38,6 +38,7 @@ import swapProxy from "./routes/swap.js";
 import coins from "./routes/coins.js";
 import chainReads from "./routes/chain-reads.js";
 import drops from "./routes/drops.js";
+import passports from "./routes/passports.js";
 import siws from "./routes/siws.js";
 import { authEmail } from "./routes/auth-email.js";
 import { rewards } from "./routes/rewards.js";
@@ -91,6 +92,7 @@ export function createApp(): Hono<AppEnv> {
   app.route("/v1/tickets", tickets);
   app.route("/v1/club", club);
   app.route("/v1/drops", drops);
+  app.route("/v1/passports", passports);
   app.route("/v1/rpc", rpcProxy());
   app.route("/v1/paymaster", paymasterProxy());
   app.route("/v1/swap", swapProxy());

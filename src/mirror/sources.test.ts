@@ -37,7 +37,7 @@ describe("EVENT_SOURCES", () => {
     for (const s of EVENT_SOURCES) {
       if (s.cadenceMs === undefined) continue;
       expect([
-        "transfers", "transfers:external", "comments", "allowlist:pop", "drop:events", "factory:creator-coin",
+        "transfers", "transfers:external", "comments", "allowlist:pop", "drop:events", "passport:stamps", "factory:passport", "factory:creator-coin",
         "factory:pop", "factory:drop", "factory:mip-erc1155", "owner:mip-erc721", "owner:data-tokenization-erc721",
         "factory:ip-tickets", "factory:ip-club", "ip-sponsorship", "archive:mip-erc721", "archive:data-tokenization-erc721",
         ...acceptedTokens().map((t) => `deposit:${t.symbol.toLowerCase()}`),

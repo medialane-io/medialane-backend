@@ -60,6 +60,7 @@ const {
   dropClaimSchema,
   dropManageSchema,
   popManageSchema,
+  passportManageSchema,
   walletManageSchema,
   swapIntentSchema,
   fundingTransferSchema,
@@ -162,6 +163,7 @@ export function registerBuildRoutes(intents: Hono<AppEnv>): void {
   registerIntentRoute(intents, { path: "/drop-claim", schema: dropClaimSchema, type: "DROP_CLAIM", requesterField: "claimer", build: sdkIntent("drop-claim"), requiresSignature: false });
   registerIntentRoute(intents, { path: "/drop-manage", schema: dropManageSchema, type: "DROP_MANAGE", requesterField: "owner", build: (body) => buildDropManageIntent(body), requiresSignature: false });
   registerIntentRoute(intents, { path: "/pop-manage", schema: popManageSchema, type: "POP_MANAGE", requesterField: "owner", build: buildPopManageIntent, requiresSignature: false });
+  registerIntentRoute(intents, { path: "/passport-manage", schema: passportManageSchema, type: "PASSPORT_MANAGE", requesterField: "owner", build: sdkIntent("passport-manage"), requiresSignature: false });
   registerIntentRoute(intents, { path: "/wallet-manage", schema: walletManageSchema, type: "WALLET_MANAGE", requesterField: "owner", build: buildWalletManageIntent, requiresSignature: false });
   registerIntentRoute(intents, { path: "/swap", schema: swapIntentSchema, type: "SWAP", requesterField: "taker", build: (body) => buildSwapIntent(body), requiresSignature: false });
   registerIntentRoute(intents, { path: "/funding-transfer", schema: fundingTransferSchema, type: "FUNDING_TRANSFER", requesterField: "owner", build: buildFundingTransferIntent, requiresSignature: false });

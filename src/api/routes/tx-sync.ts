@@ -77,6 +77,7 @@ export function eventsFromTrackedContracts(events: RawStarknetEvent[], tracked: 
 const RECEIPT_APPLIED_FACTORY_SOURCES = new Set([
   "factory:pop",
   "factory:drop",
+  "factory:passport",
   "factory:mip-erc1155",
   "factory:ip-tickets",
   "factory:ip-club",

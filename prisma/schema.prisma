@@ -219,6 +219,7 @@ model Collection {
   service         String
   profile         CollectionProfile?
   drop            Drop?
+  passport        Passport?
   deletedAt       DateTime?
   deletedBy       String?
   createdAt       DateTime           @default(now())
@@ -556,6 +557,7 @@ enum IntentType {
   FUNDING_TRANSFER
   DROP_MANAGE
   POP_MANAGE
+  PASSPORT_MANAGE
 }
 
 enum IntentStatus {
@@ -1007,6 +1009,23 @@ model Drop {
   @@id([chain, collectionAddress])
   @@index([chain, organizer])
   @@index([chain, startTime])
+}
+
+/// A passport and the stamps that fill it, in the contract's order.
+model Passport {
+  chain             Chain      @default(STARKNET)
+  collectionAddress String
+  passportId        String
+  organizer         String
+  required          Int
+  stamps            String[]
+  createdBlock      BigInt
+  collection        Collection @relation(fields: [chain, collectionAddress], references: [chain, contractAddress])
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@id([chain, collectionAddress])
+  @@index([chain, organizer])
 }
 
 enum DropMintKind {

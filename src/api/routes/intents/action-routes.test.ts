@@ -71,6 +71,16 @@ describe("action intent routes", () => {
     expect(res.status).toBe(400);
   });
 
+  test("adding a stamp without its collection is a 400", async () => {
+    const res = await app().request("/passport-manage", post({ owner: ME, collection: ME, action: "add_stamp" }));
+    expect(res.status).toBe(400);
+  });
+
+  test("an unknown passport action is a 400", async () => {
+    const res = await app().request("/passport-manage", post({ owner: ME, collection: ME, action: "remove_stamp" }));
+    expect(res.status).toBe(400);
+  });
+
   test("POP issue without a recipient is a 400 with the reason", async () => {
     const res = await app().request("/pop-manage", post({ owner: ME, collection: ME, action: "issue" }));
     expect(res.status).toBe(400);
